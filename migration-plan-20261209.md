@@ -213,3 +213,11 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 - 新規 contact-diagnostics.mjs と0004 migrationをローカル実装。専用QA entryのみ診断を強制有効にし、receiptごと・メール片側ごとにHTTP status、固定allowlist error code、UUID形式request_id、限定field名、response/invalid_json/transport/timeoutを私的D1へ記録。生の本文・応答・secret・宛先・例外メッセージは保存しない。未知コードOTHER、非UUID識別子非保存。診断テーブル障害でも既存受付結果を保持、再送しない。クラウドDB migration・デプロイは未実施。
 - contact.astroのhidden CSS競合、acceptedの表示と再送防止を修正。成功後はフォームを非表示、エラーを消去し、202は配送確認中のメッセージのみ表示、Turnstile reset/errorで成功表示を上書きしない。429は成功枠を隠す。Node回帰25/25、build:local終了0（最後の小修正前にbuild開始したため最新成果物とは扱わない）、生成済みHTML/CSSに最新source scriptを組み合わせた完全通信遮断のブラウザQA 200/202/429の3/3合格。次回fresh build後にcompiled版のQAを実行必須。候補一括公開にもUI回帰検査追加。
 - 次の切り分け: 最新成果物の再build、同じ専用QAのみ0004適用・診断有効版のデプロイ。既存の1受付/UTC日と期限を保持し、追加実送信の前に条件を確認。まず現在のキーと新診断で具体的なprovider応答取得。その後必要なら同一QA構成・同じ固定テスト内容でキー登録のみ変更し比較。既存候補キーを本番に流用しない。現時点で原因未確定、本番切替不可、既存クラウド設定・DNS・masterを変更しない。
+
+### 2026-12-10: 専用QAへの診断版反映・実キー形式検査
+
+- ユーザー承認により差分調査を継続。fb45760からfresh build:local終了0、compiled HTML/CSS/最新scriptで模擬ブラウザ200/202/429すべて合格。公開39記事/12実績、77 sitemap/78 HTML、9380ファイル/902330535 bytes、参照CMSメディア70、分割ZIP1、旧CMS参照/欠落/25MiB超0、候補計測・秘密混入監査合格。ログはprivate ops/mail-qa-diagnostics-build-20261210.log。
+- SMTP2GO公式 https://developers.smtp2go.com/docs/getting-started のキー形式（api- + 32 generated characters）を参考に、QAの認証済みconfig取得成功時だけ、実bindingが文書化された形式に合うかをbooleanとしてD1のcontact_qa_key_formatに保存。キー自体、長さ、断片、hashは出力/保存しない。公開レスポンスは従来どおり。形式適合は認証・登録値一致・配送成功の証明ではない。3914c87、Node回帰26/26。
+- 専用QA設定/期限/DB UUID照合、dry-run成功。Wranglerの相対outdirが作業ツリー内に生成されたため初回deployガードで停止（クラウドdeploy未実行）。自分で作ったbundleだけをGit除外のprivate opsへ移動しcleanを再確認。QA DBの0004のみ適用成功。両診断テーブル確認、従来受付1件・両uncertainのまま。candidate/production DBには0004未適用。
+- QA版29c28f10-7ec5-4caa-b1e0-600baeafaefb公開成功、以前のQA版07a18272-93ed-454a-8a92-dfab11b6c3fdを保全。匿名401、認証済み200、config200、preview404、noindex/no-store、secret名2件確認。09:24:53.787 UTC（18:24:53 JST）に実bindingのdocumented_format=1を確認。診断機能は実メール未試験。既存QA受付1、両uncertain、配送診断0。候補受付1/未解決0、本番受付0/未解決0、master/origin/master c8a5f56。
+- QAの12月10日UTC受付枠は消費済み。制限と既存期限を変更しない場合、次の新規試験は12月11日09:00〜17:44:19 JSTの範囲内。既存受付を再送せず、固定テスト内容・宛先を使う。現時点で診断付きの実メール送信は実施していない。キー形式不備の可能性は除外したが、登録値一致、provider response、原因特定、同一環境でのキー比較と配送成功は未完。本番・候補Workerの再配信、キー再登録、DNS切替なし。
