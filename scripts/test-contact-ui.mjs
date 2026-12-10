@@ -4,14 +4,16 @@ import { chromium } from "../../qa-tooling/node_modules/playwright/index.mjs";
 import { readFile } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
 import assert from "node:assert/strict";
-const root=resolve("dist");
+const production=process.argv.includes("--production");
+const root=resolve(production?"dist-production":"dist");
 const origin="https://contact-ui.example.invalid";
 let html=await readFile(resolve(root,"contact/index.html"),"utf8");
-assert(html.includes("uchiwa-environment") && html.includes("candidate"),"candidate build required");
+assert(html.includes('name="uchiwa-environment" content="'+(production?"production":"candidate")+'"'),"correct build required");
 assert(html.includes("completed = true") || html.includes("completed=true"),"rebuilt contact script required");
 // Optional source-level regression using compiled markup/styles but the latest
 // inline script. A release must pass again without this flag.
 if(process.argv.includes("--source-script")){
+  assert(!production,"production release must use compiled script");
   const source=await readFile("src/pages/contact.astro","utf8");
   const script=source.match(/<script define:vars=\{\{ cf7Endpoint, workerContact \}\}>([\s\S]*?)<\/script>/)?.[1];
   assert(script,"source contact script missing");

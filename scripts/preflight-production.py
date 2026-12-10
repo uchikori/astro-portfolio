@@ -88,6 +88,7 @@ def main():
     run("downloads",[*node,"node","scripts/test-cms-downloads.mjs","--production"])
     for name in ("contact","local-preview","site-routing","analytics-ranking","contact-monitor"):
         run(name,[*node,"npm","run","test:"+name])
+    run("contact-ui",[*node,"node","scripts/test-contact-ui.mjs","--production"])
     run("monitor-runtime",[*node,"node","scripts/test-contact-monitor-runtime.mjs"])
     for name in ("production-config","prepare-production-config","contact-resolution"):
         run(name,[*py,"scripts/test-"+name+".py"])
