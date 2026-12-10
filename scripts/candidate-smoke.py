@@ -1,5 +1,6 @@
 """Read-only authenticated smoke tests for the explicitly named staging deployment."""
 import base64
+import argparse
 import concurrent.futures
 import hashlib
 import json
@@ -9,8 +10,14 @@ import xml.etree.ElementTree as ET
 import requests
 
 BASE = "https://uchiwa-contact-candidate.uchiwa-design.workers.dev"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--contact-disabled", action="store_true", help="Expect contact/config HTTP 503 instead of 200")
+args = parser.parse_args()
 root = Path("dist")
-credentials = json.loads(Path(".astro/candidate-auth.json").read_text(encoding="utf-8"))
+auth_path = Path("../local-cms-ops/candidate-auth.json")
+if not auth_path.is_file():
+    auth_path = Path(".astro/candidate-auth.json")
+credentials = json.loads(auth_path.read_text(encoding="utf-8"))
 auth = (credentials["username"], credentials["password"])
 manifest = json.loads(Path(".astro/cms-downloads.json").read_text(encoding="utf-8"))
 ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
@@ -40,10 +47,13 @@ def check_page(path):
 
 with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
     report["pages_http_200"] = len(list(pool.map(check_page, paths)))
-for path, expected in [("/preview/", 404), ("/api/preview-data", 404), ("/not-a-real-page-qa/", 404), ("/api/contact/config", 503)]:
+for path, expected in [("/preview/", 404), ("/api/preview-data", 404), ("/not-a-real-page-qa/", 404), ("/api/contact/config", 503 if args.contact_disabled else 200)]:
     with requests.get(BASE + path, auth=auth, timeout=20, allow_redirects=False) as r:
         check_response(r, expected)
+        if path == "/api/contact/config" and expected == 200:
+            assert isinstance(r.json().get("sitekey"), str) and bool(r.json()["sitekey"])
 report["disabled_routes"] = "PASS"
+report["contact_config"] = "disabled" if args.contact_disabled else "enabled"
 for path, entry in manifest.items():
     with requests.get(BASE+path, auth=auth, timeout=90, stream=True) as r:
         check_response(r, 200)
