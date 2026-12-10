@@ -1,4 +1,5 @@
 import site from "./index.mjs";
+import { monitorContacts } from "./contact-monitor.mjs";
 
 // Staging-only entry point; protect every request, including static assets.
 const deny = () => new Response("Authentication required", {
@@ -14,6 +15,9 @@ export async function authorized(request, env) {
   return mismatch === 0;
 }
 export default {
+  async scheduled(_controller, env) {
+    await monitorContacts(env);
+  },
   async fetch(request, env) {
     if (!await authorized(request, env)) return deny();
     // Even if enabled for testing, this entry point must never send to arbitrary visitors.

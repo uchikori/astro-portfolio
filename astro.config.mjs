@@ -11,6 +11,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const env = loadEnv(process.env.NODE_ENV, __dirname, "CF_");
 const localCms = process.env.WP_CMS_LOCAL === "1";
 const staticCms = localCms && process.env.WP_CMS_STATIC === "1";
+const productionCms = staticCms && process.env.WP_CMS_PRODUCTION === "1";
+const candidateCms = staticCms && process.env.WP_CMS_CANDIDATE === "1";
+if (staticCms && productionCms === candidateCms) {
+  throw new Error("Choose exactly one explicit static CMS target");
+}
 
 // The public candidate must never contain the local draft-preview server.
 const localPreviewOnlyRoutes = {
@@ -35,7 +40,7 @@ export default defineConfig({
     : env.CF_PAGES_URL || "https://www.uchiwa-design.net",
   trailingSlash: "always",
   // Astroの標準設定（出力先など）
-  outDir: "./dist",
+  outDir: productionCms ? "./dist-production" : "./dist",
   publicDir: "./public",
   ...(localCms ? { cacheDir: "./.astro/cms-cache" } : {}),
   adapter: staticCms ? undefined : vercel(),

@@ -29,7 +29,9 @@ def guard():
     ops = load("contact-ops")
     config = json.loads(CONFIG.read_text(encoding="utf-8-sig"))
     ops.config_check(config)
-    if set(config) != {"name","main","compatibility_date","workers_dev","preview_urls","assets","d1_databases","vars"}:
+    base_keys = {"name","main","compatibility_date","workers_dev","preview_urls","assets","d1_databases","vars"}
+    monitor_keys = {"send_email","triggers"}
+    if set(config) not in (base_keys, base_keys | monitor_keys):
         raise RuntimeError("Unexpected candidate config keys")
     if config["workers_dev"] is not True or config["assets"] != {"directory":"../dist","binding":"ASSETS","not_found_handling":"404-page","run_worker_first":True}:
         raise RuntimeError("Unexpected candidate asset routing")
@@ -42,6 +44,15 @@ def guard():
     }
     if any(str(vars_.get(k)) != v for k,v in expected.items()) or not vars_.get("TURNSTILE_SITEKEY"):
         raise RuntimeError("Unexpected candidate contact settings")
+    if set(config) == base_keys | monitor_keys:
+        destination = json.loads((OPS/"verified-monitor-destination.json").read_text(encoding="utf-8-sig"))
+        if destination.get("from") != "info@uchiwa-design.net" or not re.fullmatch(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",destination.get("to","")):
+            raise RuntimeError("Verified monitor destination invalid")
+        monitor = {"CONTACT_MONITOR_ENABLED":"1","CONTACT_MONITOR_FROM":destination["from"],"CONTACT_MONITOR_TO":destination["to"]}
+        if any(vars_.get(k) != v for k,v in monitor.items()) or config["triggers"] != {"crons":["*/15 * * * *"]} or config["send_email"] != [{"name":"CONTACT_MONITOR_EMAIL","destination_address":destination["to"],"allowed_sender_addresses":[destination["from"]]}]:
+            raise RuntimeError("Unexpected candidate monitor configuration")
+    elif vars_.get("CONTACT_MONITOR_ENABLED") == "1":
+        raise RuntimeError("Candidate monitor enabled without guarded binding")
     auth = json.loads((OPS/"candidate-auth.json").read_text(encoding="utf-8-sig"))
     authorization = "Basic " + base64.b64encode((auth["username"]+":"+auth["password"]).encode()).decode()
     if hashlib.sha256(authorization.encode()).hexdigest() != vars_.get("CANDIDATE_AUTH_HASH"):
@@ -86,7 +97,7 @@ def main():
     after = checks.public_ids()
     if before != after:
         raise RuntimeError("Published ID set changed during build; rebuild")
-    report = checks.inspect(after)
+    report = checks.inspect(after, require_redirect=True)
     (directory/"release.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
     print(json.dumps(report), flush=True)
     run("static-audit",[py,"-B","scripts/audit-static-cms.py","dist","--report",str(directory/"audit.json")],directory)
@@ -94,6 +105,9 @@ def main():
     run("download-tests",[*node,"npm","run","test:downloads"],directory)
     run("contact-tests",[*node,"npm","run","test:contact"],directory)
     run("preview-tests",[*node,"npm","run","test:local-preview"],directory)
+    run("routing-tests",[*node,"npm","run","test:site-routing"],directory)
+    run("ranking-tests",[*node,"npm","run","test:analytics-ranking"],directory)
+    run("monitor-tests",[*node,"npm","run","test:contact-monitor"],directory)
     run("ops-tests",[py,"-B","scripts/test-contact-ops.py"],directory)
     guard()
     run("dry-run",[*wr,"deploy","--config","worker/wrangler.candidate.jsonc","--dry-run","--outdir",str(directory/"bundle")],directory)

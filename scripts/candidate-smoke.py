@@ -53,6 +53,10 @@ for path, expected in [("/preview/", 404), ("/api/preview-data", 404), ("/api/pr
         if path == "/api/contact/config" and expected == 200:
             assert isinstance(r.json().get("sitekey"), str) and bool(r.json()["sitekey"])
 report["disabled_routes"] = "PASS"
+with requests.get(BASE+"/web-tips/1970/", auth=auth, timeout=20, allow_redirects=False) as r:
+    check_response(r, 308)
+    assert urlsplit(r.headers["Location"]).path == "/web-tips/1582/"
+report["legacy_redirect"] = "PASS"
 report["contact_config"] = "disabled" if args.contact_disabled else "enabled"
 for path, entry in manifest.items():
     with requests.get(BASE+path, auth=auth, timeout=90, stream=True) as r:

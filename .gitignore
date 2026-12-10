@@ -1,5 +1,6 @@
 # build output
 dist/
+dist-production/
 # generated types
 .astro/
 .vercel/
@@ -8,6 +9,7 @@ dist/
 .dev.vars.*
 worker/wrangler.local.jsonc
 worker/wrangler.candidate.jsonc
+worker/wrangler.production.jsonc
 
 # dependencies
 node_modules/

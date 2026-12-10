@@ -195,8 +195,17 @@ if __name__ == "__main__":
     cli.add_argument("directory", type=Path)
     cli.add_argument("--uploads", type=Path, default=Path(os.environ.get("WP_CMS_UPLOADS_DIR", r"D:\Local Wp Sites\shin-pf\app\public\wp-content\uploads")))
     cli.add_argument("--manifest", type=Path, default=Path(".astro/cms-downloads.json"))
+    cli.add_argument("--legacy-redirect", action="store_true")
     args = cli.parse_args()
     root, uploads, manifest = args.directory.resolve(strict=True), args.uploads.resolve(strict=True), args.manifest.resolve()
     if not root.is_dir() or not uploads.is_dir() or manifest.is_relative_to(root):
         cli.error("Invalid directories or manifest inside public output")
     prepare(root, uploads, manifest)
+    if args.legacy_redirect:
+        if not (root / "web-tips/1582/index.html").is_file() or (root / "web-tips/1970/index.html").exists():
+            raise ValueError("Legacy redirect target missing or old path is a published page")
+        redirect = root / "_redirects"
+        expected = "/web-tips/1970/ /web-tips/1582/ 308\n"
+        if redirect.exists() and redirect.read_text(encoding="utf-8") != expected:
+            raise ValueError("Existing redirect configuration differs; review before overwriting")
+        redirect.write_text(expected, encoding="utf-8", newline="\n")

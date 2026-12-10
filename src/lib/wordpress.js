@@ -1,4 +1,9 @@
 import { BetaAnalyticsDataClient } from "@google-analytics/data";
+import {
+  oncePerBuild,
+  rankPublishedPosts,
+  readRankingRows,
+} from "./analytics-ranking.mjs";
 
 /**
  * WordPress GraphQL API helpers.
@@ -740,9 +745,12 @@ let _blogPostsListCache = null;
  */
 function fetchAllGraphQLBlogPosts() {
   if (_blogPostsListCache) return _blogPostsListCache;
+  const publishedOnly = import.meta.env.WP_CMS_LOCAL === "1"
+    ? ", where: {status: PUBLISH}"
+    : "";
   const query = `
     query GetWebTips($first: Int!, $after: String) {
-      allWebTips(first: $first, after: $after) {
+      allWebTips(first: $first, after: $after${publishedOnly}) {
         pageInfo {
           hasNextPage
           endCursor
@@ -1160,10 +1168,46 @@ export function getBlogCategoryUri(slug, page = 1) {
 // ============================================================
 // analytics
 // ============================================================
+async function fetchLocalPageViews() {
+  const propertyId = import.meta.env.GOOGLE_ANALYTICS_PROPERTY_ID;
+  const privateKey = import.meta.env.PRIVATE_KEY;
+  const clientEmail = import.meta.env.CLIENT_EMAIL;
+  if (!propertyId || !privateKey || !clientEmail || !isWordPressConfigured()) {
+    return [];
+  }
+
+  let client;
+  try {
+    const publishedPosts = await fetchAllGraphQLBlogPosts();
+    if (!publishedPosts.length) return [];
+    client = new BetaAnalyticsDataClient({
+      credentials: {
+        client_email: clientEmail,
+        private_key: privateKey.split(String.raw`\n`).join("\n"),
+      },
+    });
+    const rows = await readRankingRows(client, propertyId);
+    return rankPublishedPosts(rows, publishedPosts);
+  } catch {
+    // Keep credentials and request details out of build logs.
+    console.warn("[Analytics] Failed to fetch page views; using fallback ranking.");
+    return [];
+  } finally {
+    if (client) await client.close().catch(() => {});
+  }
+}
+
+const fetchStaticPageViews = oncePerBuild(fetchLocalPageViews);
+
 /**
  * Google Analytics 4 からページビュー数を取得する関数
  */
 export async function fetchPageViews() {
+  if (import.meta.env.WP_CMS_LOCAL === "1") {
+    return import.meta.env.WP_CMS_STATIC === "1"
+      ? fetchStaticPageViews()
+      : fetchLocalPageViews();
+  }
   const propertyId = import.meta.env.GOOGLE_ANALYTICS_PROPERTY_ID;
   const startDate = "90daysAgo";
   const endDate = "today";

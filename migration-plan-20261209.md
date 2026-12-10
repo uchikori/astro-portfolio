@@ -44,9 +44,9 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 | 1. 調査・保全 | 完了（初期対象） | 既存コード調査、WordPressバックアップ取得。契約全体とメールの最終棚卸しは工程10までに実施 |
 | 2. Local復元 | 完了 | All-in-One WP Migration成功表示、PHP 8.4.28、MySQL 8.4.0、記事39・実績12のID一致、アイキャッチ51/51 HTTP 200、71テーブル、メディア登録1007件 |
 | 3. Astro隔離・保全 | 完了 | master維持、専用worktree・復元ポイント・環境変数等9ファイルの照合済みバックアップ |
-| 4. Local接続 | 基本プレビュー合格・自動保存QA残 | Local GraphQLから記事39・実績12を全生成。実機で既存下書きと公開記事のプレビュー合格、ユーザー側も確認済み。編集中の自動保存反映と最新ビルド監査は残る |
-| 5. 依存解消・静的化 | 静的配信・検索QA合格、GA4確認残 | 70種類の生メディア・SEO用URLを変換、旧CMS/Local参照とも0、25MiB超0、画像欠落0。ZIP実配信・検索6/6成功。GA4本番計測とランキング更新方針は残存 |
-| 6. 問い合わせ移植 | 基本実装・実送受信成功、運用整備待ち | CF7の入力項目/通知・自動返信を移植、TurnstileとD1の連携、二重送信防止。模擬試験8件合格、検証サイトから1件受付・2通受信確認。履歴管理・配送失敗時の運用、保存期間は本番前に確定 |
+| 4. Local接続 | 完了 | Local GraphQLから記事39・実績12を全生成。実機で既存下書きと公開記事のプレビュー合格、ユーザー側も確認済み。非公開fixtureによるWP自動保存反映7項目合格・fixture削除。公開漏洩防止の再ビルド監査合格 |
+| 5. 依存解消・静的化 | 静的配信・検索・GA4読み取り合格 | 70種類の生メディア・SEO用URLを変換、旧CMS/Local参照とも0、25MiB超0、画像欠落0。ZIP実配信・検索6/6成功。GA4実API取得・集計試験合格、本番計測は切替後確認 |
+| 6. 問い合わせ移植 | 正常経路・独立通知経路成功、実Cron/運用残 | CF7互換、Turnstile/D1、二重送信防止8/8、検証受付1件・2通受信。監視10/10、Cloudflareから管理者宛の試験通知1通Gmail到達、候補Cron設定準備。復旧記録と保存期間は本番前に確定 |
 | 7. クラウド試験公開 | 保護付き試験公開・フォーム実送受信成功 | OAuth認証、専用D1初期化、workers.dev登録、実デプロイ成功。77/77 URL、認証拒否、noindex、ZIP実配信、ユーザー目視確認、テスト宛先限定メール2通の受信確認 |
 | 8. 自動公開と総合QA | 候補公開コマンド実装・一部合格 | ビルド→検査→候補デプロイをコマンド化、個別実配信とdry-run済み。全工程の一括実行・PC停止試験・本番設定は残る |
 | 9. 本番切替 | 未承認 | 差分レビュー、明示承認後のmaster統合・本番配信・DNS切替、切り戻し試験 |
@@ -142,3 +142,11 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 - `scripts/install-local-preview.ps1` はWPサイトURLとlocal環境を照合し、PHP構文検査・ファイルコピー・SHA-256照合を行う。既存の異なるプラグインは上書きしない。実Localに導入済み。Astroは `volta run --node 22.22.2 npm run dev:local` で127.0.0.1:8000固定、ポート競合時は停止。旧dev/buildは保持。プレビューから恒久認証情報を分離、通常のLocal GraphQL取得は匿名に固定。公開ビルドは従来のプレビュースタブ除去を維持し、公開成果物監査に実装文字列とAPIルートの混入検査を追加。
 - PHP構文、Node試験3/3合格。認証済みブラウザで既存下書き1件と公開記事1件のWordPressプレビュー遷移、タイトル・本文一致、画像表示、ローダー完了を実確認。未ログイン403、チケットなし400、未知チケット404、別記事ID流用404、異なるOrigin403。応答はprivate no-store/noindex/no-referrer。計測通信要求0。ユーザー自身もプレビュー動作を確認できたと報告（2026-12-10）。既存投稿の変更はなし。
 - 実操作: Localでshin-pfを起動し、移行worktreeで上記dev:localコマンドを実行、WP編集画面のプレビューを開く。15分経過したらWPから再度開く。チケットURLは一時的な秘密として外部共有しない。Localプラグインの再導入は上記installer、撤去は対象ファイルのみ。外部公開には導入しない。実際の自動保存リビジョン反映は未検証。新しい公開ビルドの漏洩防止監査も最終結果未確認。候補Workerのデプロイ・本番変更なし。
+
+### 2026-12-10: 自動保存、ランキング、通知、公開分離
+
+- 前回の一括ビルド（publish-20261210T045347799662Z）はAstro 5分46秒で終了0。後処理、39/12公開ID・77 sitemap URL・78 HTML、公開物へのプレビュー実装/秘密値混入なし、静的監査、変換、ZIP、フォーム、プレビュー、CLI、Wrangler dry-runすべて合格。実デプロイはしていない。
+- `scripts/test-local-preview-wp.php` をWP CLI --skip-themes eval-fileで実行。Local専用プラグインと実CPTを使用して一時非公開投稿・WordPressのwp_create_post_autosaveでリビジョン生成、本人の自動保存本文の反映、元投稿不変、匿名拒否、試験記事の完全削除まで7項目合格。実既存記事・公開記事は編集していない（管理画面のクリックによる編集中の再現ではなくWPの実APIによる統合試験）。
+- GA4人気記事は移行モードのみwww/apexの正確な記事パスを集計、末尾スラッシュ差を統合、公開IDのみに絞って上位5件、静的build1回のキャッシュ。従来モードは保持。Node模擬4/4と実API試験5/5合格、公開39、GA行35、www399PV・apex0PV、上位5 ID/PV=1216/87,2434/56,1024/46,2641/38,2258/20。本番ドメイン以外を除外。ランキング更新は公開ビルド時。本番GTM/AdSenseの実計測は切替後確認。
+- 配送監視を15分Cronで実装、D1の未処理/失敗/不明/識別子欠落を監視し、Cloudflare Email Serviceの認証済み管理者宛の集計通知のみ（SMTP2GOから独立、顧客への再送なし）。模擬10/10合格。既存業務メールの転送ルール・認証済み受信先一致とrouting enabled/readyを読み取り確認。Cloudflare CLIの管理者宛試験メール1通（件名 UCHIWA contact monitor QA (test only)）がGmail INBOXに到達。候補D1の0002 migration成功。候補設定をprivate領域にバックアップしCronと送信制限bindingを追加、候補ガード合格。実Cronの障害発生時の送信は未試験、復旧手動記録・保管期限は未確定。本番/DNS/メール転送変更なし。
+- 本番専用build:production-local、dist-production、個別manifest/entry、production markerを追加。候補計測タグOFF、本番GTM/AdSenseのみON、Vercel Analyticsなし。旧URL /web-tips/1970/ → /web-tips/1582/ 308をWorkerと静的redirectで維持（正規URLへ直接）。経路試験3/3。本番専用テンプレートはroutes/D1/Secretなし、CONTACT_ENABLED=0、workers.dev/preview無効。設定ガード14/14。実本番ビルド・Wrangler dry-runは未完、実配信は未承認。無料枠・切り戻し手順をworker/READMEに記載。候補の実デプロイを一括コマンドで検証する次段階へ進む。

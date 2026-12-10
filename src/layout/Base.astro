@@ -14,7 +14,8 @@ import Analytics from "@vercel/analytics/astro";
 const localCms = import.meta.env.WP_CMS_LOCAL === "1";
 const staticCms = import.meta.env.WP_CMS_STATIC === "1";
 const candidate = import.meta.env.WP_CMS_CANDIDATE === "1";
-const trackingEnabled = !localCms || (staticCms && !candidate);
+const production = staticCms && import.meta.env.WP_CMS_PRODUCTION === "1" && !candidate;
+const trackingEnabled = !localCms || production;
 ---
 
 <html lang="ja">
@@ -24,6 +25,7 @@ const trackingEnabled = !localCms || (staticCms && !candidate);
     <meta name="viewport" content="width=device-width" />
     <meta name="generator" content={Astro.generator} />
     {candidate && <meta name="uchiwa-environment" content="candidate" />}
+    {production && <meta name="uchiwa-environment" content="production" />}
     <script src="../scripts/index.js"></script>
     <link
       rel="preload"

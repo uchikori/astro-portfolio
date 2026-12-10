@@ -68,9 +68,42 @@ python -B scripts/publish-candidate.py --deploy
 
 候補専用config・D1・宛先限定・全パスBasic認証・認証hashを事前照合。公開済みCMS IDと全生成ページの照合、旧CMS参照・静的容量・メディア・ZIP・プレビュー除外、privateファイルと設定値の検査、変換/ZIP/フォーム/運用のテストを通過した場合だけ候補へ進む。ログはGit除外の `backups/local-cms-ops/publish-*` 内。実デプロイ後は読み取り専用smokeと検索ブラウザ試験、バージョンID保存。失敗時はログと直前のdeploymentsを確認し、必要なら候補のみWrangler rollbackを行う。本番設定・DNS変更は対象外。公開用buildは追って本番専用のガードを整備する。
 
-候補用build:localは本番GA4/GTM・広告・Vercel Analyticsの読込みを無効化する。2026-12-10の実候補version 569bcfc4-2eeb-4db1-8f46-8d706361c2a0 にて77ページ・認証・ZIP・検索6ケース・ランキング5リンクを確認。候補アクセスにおけるGA/広告・旧CMSへの要求0。GAのData APIによるランキングの読み取りは維持しているが、本番GA4タグの実収集やランキングの厳密な同等性・更新頻度は引き続き確認する。
+候補用build:localは本番GA4/GTM・広告・Vercel Analyticsの読込みを無効化する。2026-12-10の実候補version 569bcfc4-2eeb-4db1-8f46-8d706361c2a0 にて77ページ・認証・ZIP・検索6ケース・ランキング5リンクを確認。候補アクセスにおけるGA/広告・旧CMSへの要求0。GA Data APIの本番ホストの公開記事だけを集計し、末尾スラッシュの違いを同一IDに集約する。ランキングは静的ビルドごとに1回読み取って更新する。実APIの読み取りは合格、本番GA4タグの実収集は切替後に確認する。
+
+## 独立した配送監視（候補設定準備済み）
+
+`contact-monitor.mjs` を候補・本番entryのscheduled handlerに接続。設定がない場合は何もしない。15分ごとのCronでD1を調べ、15分以上のpending/sending、failed/uncertain、submittedの識別子欠落を検出する。CloudflareのEmail Serviceから検証済み管理者アドレスへ集計件数だけを通知し、問い合わせ本文・メールアドレス・受付IDを含めない。SMTP2GOの障害から独立した通知経路。顧客へのメール再送は行わない。
+
+有効化前に専用DBへ0002 migrationを適用し、Email Routingが有効な送信元ドメインと認証済み受信先を確認する。`send_email` binding名はCONTACT_MONITOR_EMAIL、destination_addressとallowed_sender_addressesで制限。CONTACT_MONITOR_ENABLED=1、CONTACT_MONITOR_FROM/TO、triggers.crons=["*/15 * * * *"]を設定する。無料プランで検証済み受信先宛の送信が可能（2026-11-24公式変更）。候補・本番それぞれの固定設定をレビューしてから有効化し、実際の通知受信も検証する。未検証宛先の登録やDNS変更・有料契約はしない。
+
+通知送信試行は全体1時間に1回以下、同じ状態の再通知は1日1回。通知の送信結果不明の場合も次の試行まで待つため、通知メール自体が重複する可能性はあるが顧客メールには影響しない。D1自体の障害はCronエラーとして観測する必要があり、メール通知を保証できない。監視対象の未解決受付は手動確認後も残る。管理者による復旧記録と保持期間は別途確定し、未送信の証明なしに再送しない。SQLite/模擬メール10件合格。
+
+2026-12-10に既存Email Routingがenabled/readyであること、業務アドレスの有効なforward ruleと認証済み受信先が完全一致することを読み取り確認。管理者専用のCloudflare Email Sending CLIから試験通知1通を送り、実Gmail INBOXに到達したことを確認。秘密の宛先設定はGit除外領域に保存。候補D1のみ0002 migrationを適用し、元の候補設定をバックアップしたうえで候補configに固定宛先・固定差出人bindingとCronを追加。デプロイ前ガード合格。実Cronの障害検知・送信は未試験（CLIによる送信経路試験と区別）。本番設定、DNS、メール転送ルールは変更していない。
+
+## 本番用成果物（ローカル検査のみ）
+
+```powershell
+volta run --node 22.22.2 npm run build:production-local
+python -B scripts/check-candidate-release.py --production
+python -B scripts/audit-static-cms.py dist-production --manifest .astro/cms-downloads-production.json
+volta run --node 22.22.2 node scripts/test-cms-downloads.mjs --production
+python -B scripts/check-production-config.py --dry-run
+```
+
+候補distと本番dist-production、ZIP manifest、Worker entryを分離。両者の環境フラグは排他的。本番用テンプレートは独自ドメイン・D1・メール・workers.dev・preview URLを一切有効にしない。候補のDBや秘密を流用しない。本番GTMとAdSenseを維持するが実計測はDNS切替後の確認対象。旧記事 /web-tips/1970/ は正規URL /web-tips/1582/ へ308転送。正式公開には本番専用D1、Turnstile、SMTP2GO Secret、監視通知経路と実配送・切り戻し確認が必要。上記は実公開しない検査コマンドのみ。
+
+### 本番切替の前提と切り戻し
+
+既存Vercel配信とロリポップを保持したままDNSのwww/apex・CNAME/A/AAAAとproxy状態を非公開バックアップに記録する。メール用MX/TXT（SPF/DKIM/DMARC等）は変更しない。候補全URL・フォーム・ZIP・検索・SEO・PC停止時動作を確認後、ユーザーの明示承認を得る。本番用Cloudflare設定に独立DB・Secret・監視を準備して、wwwの割当/切替とapex転送を個別確認する。切替失敗時は直前のDNS設定を復元し、Vercelと旧CMSへの依存を保持した旧サイトへ戻す。DNS反映は即時とは限らない。安定確認までは旧Vercel/ロリポップ契約と復元バックアップを削除しない。
+
+無料枠（2026-12-10公式資料）: 静的アセット20,000件/版・25MiB/件、静的配信リクエスト無料、Worker実行100,000/日・CPU10ms/実行・50サブリクエスト/実行、D1 500万行read/日・10万行write/日・5GB/アカウント、Turnstile 20 widget/アカウント、SMTP2GO 1,000通/月・200通/日。暫定フォーム10件/日なら最大20通/日・620通/31日、通常メール送信との合計が無料枠以内であることを別途確認する。実アカウントの契約/使用量は未確認。監視は最大96 Cron/日、検証済み宛先の通知送信無料。全表scanは保存件数とともに増加するためD1使用量を監視する。
 
 参考: https://developers.cloudflare.com/turnstile/get-started/server-side-validation/
 https://developers.cloudflare.com/d1/worker-api/prepared-statements/
 https://developers.cloudflare.com/workers/static-assets/routing/worker-script/
 https://developers.smtp2go.com/reference/send-standard-email
+https://developers.cloudflare.com/changelog/post/2026-11-24-email-sending-workers-free/
+https://developers.cloudflare.com/email-service/configuration/send-bindings/
+https://developers.cloudflare.com/workers/platform/limits/
+https://developers.cloudflare.com/d1/platform/pricing/
+https://support.smtp2go.com/hc/en-gb/articles/223087947-Free-Plan

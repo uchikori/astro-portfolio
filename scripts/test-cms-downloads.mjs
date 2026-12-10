@@ -7,9 +7,10 @@ import { resolve } from "node:path";
 import { Readable } from "node:stream";
 import { serveDownload } from "../worker/downloads.mjs";
 
-const manifest = JSON.parse(await readFile(".astro/cms-downloads.json", "utf8"));
+const production = process.argv.includes("--production");
+const manifest = JSON.parse(await readFile(production ? ".astro/cms-downloads-production.json" : ".astro/cms-downloads.json", "utf8"));
 assert.ok(Object.keys(manifest).length, "Missing download fixture");
-const root = resolve("dist");
+const root = resolve(production ? "dist-production" : "dist");
 const assets = {
   async fetch(request) {
     const pathname = new URL(request.url).pathname;
