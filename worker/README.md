@@ -78,7 +78,7 @@ python -B scripts/publish-candidate.py --deploy
 
 通知送信試行は全体1時間に1回以下、同じ状態の再通知は1日1回。通知の送信結果不明の場合も次の試行まで待つため、通知メール自体が重複する可能性はあるが顧客メールには影響しない。D1自体の障害はCronエラーとして観測する必要があり、メール通知を保証できない。監視対象の未解決受付は手動確認後も残る。管理者による復旧記録と保持期間は別途確定し、未送信の証明なしに再送しない。SQLite/模擬メール10件合格。
 
-2026-12-10に既存Email Routingがenabled/readyであること、業務アドレスの有効なforward ruleと認証済み受信先が完全一致することを読み取り確認。管理者専用のCloudflare Email Sending CLIから試験通知1通を送り、実Gmail INBOXに到達したことを確認。秘密の宛先設定はGit除外領域に保存。候補D1のみ0002 migrationを適用し、元の候補設定をバックアップしたうえで候補configに固定宛先・固定差出人bindingとCronを追加。デプロイ前ガード合格。実Cronの障害検知・送信は未試験（CLIによる送信経路試験と区別）。本番設定、DNS、メール転送ルールは変更していない。
+2026-12-10に既存Email Routingがenabled/readyであること、業務アドレスの有効なforward ruleと認証済み受信先が完全一致することを読み取り確認。管理者専用のCloudflare Email Sending CLIから試験通知1通を送り、実Gmail INBOXに到達したことを確認。秘密の宛先設定はGit除外領域に保存。候補D1のみ0002 migrationを適用し、元の候補設定をバックアップしたうえで候補configに固定宛先・固定差出人bindingとCronを追加。一括deploy成功（411eec04-a0a1-4223-be94-62172a49e681）、デプロイログのbindingとCronを確認。実Cronの発火・障害検知・送信は未試験（CLIによる送信経路試験と区別）。本番設定、DNS、メール転送ルールは変更していない。
 
 ## 本番用成果物（ローカル検査のみ）
 
@@ -92,9 +92,15 @@ python -B scripts/check-production-config.py --dry-run
 
 候補distと本番dist-production、ZIP manifest、Worker entryを分離。両者の環境フラグは排他的。本番用テンプレートは独自ドメイン・D1・メール・workers.dev・preview URLを一切有効にしない。候補のDBや秘密を流用しない。本番GTMとAdSenseを維持するが実計測はDNS切替後の確認対象。旧記事 /web-tips/1970/ は正規URL /web-tips/1582/ へ308転送。正式公開には本番専用D1、Turnstile、SMTP2GO Secret、監視通知経路と実配送・切り戻し確認が必要。上記は実公開しない検査コマンドのみ。
 
+2026-12-10に上記本番ローカル手順を全て実行・合格。候補と本番用の各53ページで実GA4上位5記事の順序一致。候補の一括公開も終了0、77/77ページ、308、認証、ZIP、検索、D1集計合格。
+
+Local停止試験はshin-pfだけをLocalアプリから停止し、移行worktreeで `python -B scripts/verify-candidate-offline.py` を実行する。稼働中は拒否。PCを完全停止した状態の確認は別端末から候補サイトを閲覧する。現時点では未実施。送信を伴わない検査であり、正常メール実配送は以前の候補テストで確認済み。
+
 ### 本番切替の前提と切り戻し
 
 既存Vercel配信とロリポップを保持したままDNSのwww/apex・CNAME/A/AAAAとproxy状態を非公開バックアップに記録する。メール用MX/TXT（SPF/DKIM/DMARC等）は変更しない。候補全URL・フォーム・ZIP・検索・SEO・PC停止時動作を確認後、ユーザーの明示承認を得る。本番用Cloudflare設定に独立DB・Secret・監視を準備して、wwwの割当/切替とapex転送を個別確認する。切替失敗時は直前のDNS設定を復元し、Vercelと旧CMSへの依存を保持した旧サイトへ戻す。DNS反映は即時とは限らない。安定確認までは旧Vercel/ロリポップ契約と復元バックアップを削除しない。
+
+公式BINDエクスポート22レコードを `backups/local-cms-ops/dns-rollback-20261210.txt` に保全済み。旧CMSとnakamura-dev、unitygame、ワイルドカードのAが同じ接続先。ml/mmのMXはロリポップ。これらの利用実態・移行または廃止承認がない限りロリポップを解約しない。DNS変更前に直近のエクスポートを再取得して差分を確認する。
 
 無料枠（2026-12-10公式資料）: 静的アセット20,000件/版・25MiB/件、静的配信リクエスト無料、Worker実行100,000/日・CPU10ms/実行・50サブリクエスト/実行、D1 500万行read/日・10万行write/日・5GB/アカウント、Turnstile 20 widget/アカウント、SMTP2GO 1,000通/月・200通/日。暫定フォーム10件/日なら最大20通/日・620通/31日、通常メール送信との合計が無料枠以内であることを別途確認する。実アカウントの契約/使用量は未確認。監視は最大96 Cron/日、検証済み宛先の通知送信無料。全表scanは保存件数とともに増加するためD1使用量を監視する。
 

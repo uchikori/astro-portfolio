@@ -47,8 +47,8 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 | 4. Local接続 | 完了 | Local GraphQLから記事39・実績12を全生成。実機で既存下書きと公開記事のプレビュー合格、ユーザー側も確認済み。非公開fixtureによるWP自動保存反映7項目合格・fixture削除。公開漏洩防止の再ビルド監査合格 |
 | 5. 依存解消・静的化 | 静的配信・検索・GA4読み取り合格 | 70種類の生メディア・SEO用URLを変換、旧CMS/Local参照とも0、25MiB超0、画像欠落0。ZIP実配信・検索6/6成功。GA4実API取得・集計試験合格、本番計測は切替後確認 |
 | 6. 問い合わせ移植 | 正常経路・独立通知経路成功、実Cron/運用残 | CF7互換、Turnstile/D1、二重送信防止8/8、検証受付1件・2通受信。監視10/10、Cloudflareから管理者宛の試験通知1通Gmail到達、候補Cron設定準備。復旧記録と保存期間は本番前に確定 |
-| 7. クラウド試験公開 | 保護付き試験公開・フォーム実送受信成功 | OAuth認証、専用D1初期化、workers.dev登録、実デプロイ成功。77/77 URL、認証拒否、noindex、ZIP実配信、ユーザー目視確認、テスト宛先限定メール2通の受信確認 |
-| 8. 自動公開と総合QA | 候補公開コマンド実装・一部合格 | ビルド→検査→候補デプロイをコマンド化、個別実配信とdry-run済み。全工程の一括実行・PC停止試験・本番設定は残る |
+| 7. クラウド試験公開 | 合格 | 保護付き候補一括deploy、77/77 URL、認証拒否、noindex、ZIP実配信、検索6/6、旧URL308、ユーザー目視、フォーム2通受信、独立監視経路1通受信。監視Cron有効化済み・実障害時の動作は未検証 |
+| 8. 自動公開と総合QA | 一括公開・本番ローカルdry-run合格 | 候補build→検査→実deploy→smoke/検索の一括実行成功。本番専用distも監査/ZIP/dry-run成功。Local実停止・PC停止試験、本番専用DB/秘密/ドメイン設定は残る |
 | 9. 本番切替 | 未承認 | 差分レビュー、明示承認後のmaster統合・本番配信・DNS切替、切り戻し試験 |
 | 10. ロリポップ解約 | 未承認 | 全サービス・サブドメイン・メール棚卸し、受信実測、旧環境停止試験、別媒体保全と安定運用確認後に明示承認 |
 
@@ -150,3 +150,12 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 - GA4人気記事は移行モードのみwww/apexの正確な記事パスを集計、末尾スラッシュ差を統合、公開IDのみに絞って上位5件、静的build1回のキャッシュ。従来モードは保持。Node模擬4/4と実API試験5/5合格、公開39、GA行35、www399PV・apex0PV、上位5 ID/PV=1216/87,2434/56,1024/46,2641/38,2258/20。本番ドメイン以外を除外。ランキング更新は公開ビルド時。本番GTM/AdSenseの実計測は切替後確認。
 - 配送監視を15分Cronで実装、D1の未処理/失敗/不明/識別子欠落を監視し、Cloudflare Email Serviceの認証済み管理者宛の集計通知のみ（SMTP2GOから独立、顧客への再送なし）。模擬10/10合格。既存業務メールの転送ルール・認証済み受信先一致とrouting enabled/readyを読み取り確認。Cloudflare CLIの管理者宛試験メール1通（件名 UCHIWA contact monitor QA (test only)）がGmail INBOXに到達。候補D1の0002 migration成功。候補設定をprivate領域にバックアップしCronと送信制限bindingを追加、候補ガード合格。実Cronの障害発生時の送信は未試験、復旧手動記録・保管期限は未確定。本番/DNS/メール転送変更なし。
 - 本番専用build:production-local、dist-production、個別manifest/entry、production markerを追加。候補計測タグOFF、本番GTM/AdSenseのみON、Vercel Analyticsなし。旧URL /web-tips/1970/ → /web-tips/1582/ 308をWorkerと静的redirectで維持（正規URLへ直接）。経路試験3/3。本番専用テンプレートはroutes/D1/Secretなし、CONTACT_ENABLED=0、workers.dev/preview無効。設定ガード14/14。実本番ビルド・Wrangler dry-runは未完、実配信は未承認。無料枠・切り戻し手順をworker/READMEに記載。候補の実デプロイを一括コマンドで検証する次段階へ進む。
+
+### 2026-12-10: 一括公開と本番ローカル検証・DNS保全
+
+- 移行コミット6a0ee4eから `python -B scripts/publish-candidate.py --deploy` を初めて完全実行し終了0。publish-20261210T051516803604Zに全ログ、直前deployment、version記録。候補版411eec04-a0a1-4223-be94-62172a49e681、前版569bcfc4-2eeb-4db1-8f46-8d706361c2a0。Cron */15 * * * * とCONTACT_MONITOR_EMAIL bindingのdeployログ確認。実Cronの発火・実障害時の送信は未確認。D1受付1件、両API受理、要確認0、顧客メール再送なし。
+- 候補9380ファイル、78 HTML、902,335,648 bytes、公開記事39・実績12・サイトマップ77、生成URL9000、参照CMSメディア70、分割ZIP1。静的監査、変換4/4、ZIP、問い合わせ8/8、プレビュー3/3、経路3/3、ランキング4/4（実GAは別途5/5）、監視10/10、運用CLI3/3、dry-run、実deploy、実smoke、ブラウザQAすべて合格。77/77 HTTP200、認証拒否、preview/API404、旧URL308、contact/config200、ZIP全バイト/HEAD/Range、検索6/6、ランキング5、CMS/追跡要求0。実送受信正常系は以前のユーザー試験で確認済み。
+- 分離した本番用build:production-localが終了0（Astro 44.40秒）、dist-production 9380ファイル・78 HTML・902,402,605 bytes、39/12公開ID・77 URL、GTM/AdSenseタグ維持とVercel/候補タグ/プレビュー混入なし。旧CMS/Local参照0、欠落0、25MiB超0、ZIP完全SHA/HEAD/Range合格。check-production-config.py --dry-run終了0、独自ドメイン・D1・メールなしの安全なテンプレートで予行演習のみ。本番には配信していない。候補と本番の各53ランキング表示HTMLの5記事IDが実GAの集計結果と順序まで一致。ログ・監査はbackups/local-cms-ops/production-qa-20261210。
+- Cloudflare公式DNSレコードエクスポートのHTTP200応答を取得し、BINDファイルをGit除外領域 `backups/local-cms-ops/dns-rollback-20261210.txt` に保全（2943 bytes、22レコード、SHA-256 a18f1a90d44061379330273493deb4686b3c052d582a18cf709ddb9b442c9b3b）。元のブラウザダウンロード先を確認できなかったため、同じエクスポートの捕捉済み応答本文から保存・再読取一致を確認した。wwwのCNAMEはVercel。旧CMSとnakamura-dev、unitygame、ワイルドカードのAが同じ接続先。ml/mmのMXはロリポップ、apexのMXはCloudflare。これら別サービスの利用実態・保全・移行/廃止承認はロリポップ解約前の必須条件。DNS変更なし。
+- `scripts/verify-candidate-offline.py` を追加。shin-pfのnginx/MySQLポート10107/10108停止とLocal GraphQLの停止を前後で確認、候補smoke/ブラウザQA/D1集計を読取のみ実行する。現在Local稼働中に停止前提を拒否することを確認。ユーザーPCでは別の作業も進行中のため、勝手にLocalやPC全体を終了しない。実停止試験はユーザーの協力が必要。PC完全停止状態は別端末から候補閲覧する。フォーム試験再送は必要時のみ指定テスト宛先で実施。
+- 残る前提：本番専用D1/Turnstile/Secret/監視設定、実Cron正常/異常系、手動復旧記録と保持期限、SMTP2GOの実利用量、Local停止と別端末確認、別サブドメイン/メール/旧契約棚卸し。明示承認前にmaster統合・GitHub push・本番配信・DNS変更・解約を行わない。
