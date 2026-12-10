@@ -15,7 +15,7 @@ def require_cms_offline():
         try:
             with socket.create_connection(("127.0.0.1", port), timeout=1):
                 raise RuntimeError("Local site service port is still listening: " + str(port))
-        except (ConnectionRefusedError, TimeoutError, OSError):
+        except (ConnectionRefusedError, TimeoutError):
             pass
     session = requests.Session()
     session.trust_env = False
@@ -23,7 +23,18 @@ def require_cms_offline():
         response = session.post("http://shin-pf.local/graphql",
             json={"query":"{allWebTips(first:1){nodes{databaseId}}}"},
             timeout=5, allow_redirects=False)
-        if response.status_code not in (502, 503, 504):
+        # The Local router can serve a static nginx 405 page for POST
+        # after a site is stopped. Confirm its GET error page as well.
+        router_get = session.get("http://shin-pf.local/graphql",
+            timeout=5, allow_redirects=False)
+        stopped_get = router_get.status_code in (502, 503, 504)
+        stopped_post = response.status_code in (502, 503, 504) or (
+            response.status_code == 405
+            and "nginx" in response.headers.get("Server", "").lower()
+            and "405 Not Allowed" in response.text
+            and "local-error-page-assets" in router_get.text
+        )
+        if not (stopped_get and stopped_post):
             raise RuntimeError("Local router still responds for the site; verify it is stopped")
     except requests.exceptions.ConnectionError:
         pass

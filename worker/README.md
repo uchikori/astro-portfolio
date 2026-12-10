@@ -94,7 +94,7 @@ python -B scripts/check-production-config.py --dry-run
 
 2026-12-10に上記本番ローカル手順を全て実行・合格。候補と本番用の各53ページで実GA4上位5記事の順序一致。候補の一括公開も終了0、77/77ページ、308、認証、ZIP、検索、D1集計合格。
 
-Local停止試験はshin-pfだけをLocalアプリから停止し、移行worktreeで `python -B scripts/verify-candidate-offline.py` を実行する。稼働中は拒否。PCを完全停止した状態の確認は別端末から候補サイトを閲覧する。現時点では未実施。送信を伴わない検査であり、正常メール実配送は以前の候補テストで確認済み。
+Local停止試験はshin-pfだけをLocalアプリから停止し、移行worktreeで `python -B scripts/verify-candidate-offline.py` を実行する。稼働中は拒否。2026-12-10にユーザーがStop siteを実行し、前後のLocal停止確認・全77 URL・検索6/6・ランキング5・ZIP・D1要確認0が合格。停止時のLocal routerのGET502/POST405にも対応済み。PCを完全停止した状態の別端末閲覧試験は未実施。送信を伴わない検査であり、正常メール実配送は以前の候補テストで確認済み。
 
 ### 本番切替の前提と切り戻し
 

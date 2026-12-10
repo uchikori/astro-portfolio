@@ -48,7 +48,7 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 | 5. 依存解消・静的化 | 静的配信・検索・GA4読み取り合格 | 70種類の生メディア・SEO用URLを変換、旧CMS/Local参照とも0、25MiB超0、画像欠落0。ZIP実配信・検索6/6成功。GA4実API取得・集計試験合格、本番計測は切替後確認 |
 | 6. 問い合わせ移植 | 正常経路・独立通知経路成功、実Cron/運用残 | CF7互換、Turnstile/D1、二重送信防止8/8、検証受付1件・2通受信。監視10/10、Cloudflareから管理者宛の試験通知1通Gmail到達、候補Cron設定準備。復旧記録と保存期間は本番前に確定 |
 | 7. クラウド試験公開 | 合格 | 保護付き候補一括deploy、77/77 URL、認証拒否、noindex、ZIP実配信、検索6/6、旧URL308、ユーザー目視、フォーム2通受信、独立監視経路1通受信。監視Cron有効化済み・実障害時の動作は未検証 |
-| 8. 自動公開と総合QA | 一括公開・本番ローカルdry-run合格 | 候補build→検査→実deploy→smoke/検索の一括実行成功。本番専用distも監査/ZIP/dry-run成功。Local実停止・PC停止試験、本番専用DB/秘密/ドメイン設定は残る |
+| 8. 自動公開と総合QA | 一括公開・Local実停止・本番ローカルdry-run合格 | 候補build→検査→実deploy→smoke/検索の一括実行成功。本番専用distも監査/ZIP/dry-run成功。Local停止中の全77ページ・検索・ZIP・D1合格。PC完全停止試験、本番専用DB/秘密/ドメイン設定は残る |
 | 9. 本番切替 | 未承認 | 差分レビュー、明示承認後のmaster統合・本番配信・DNS切替、切り戻し試験 |
 | 10. ロリポップ解約 | 未承認 | 全サービス・サブドメイン・メール棚卸し、受信実測、旧環境停止試験、別媒体保全と安定運用確認後に明示承認 |
 
@@ -159,3 +159,9 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 - Cloudflare公式DNSレコードエクスポートのHTTP200応答を取得し、BINDファイルをGit除外領域 `backups/local-cms-ops/dns-rollback-20261210.txt` に保全（2943 bytes、22レコード、SHA-256 a18f1a90d44061379330273493deb4686b3c052d582a18cf709ddb9b442c9b3b）。元のブラウザダウンロード先を確認できなかったため、同じエクスポートの捕捉済み応答本文から保存・再読取一致を確認した。wwwのCNAMEはVercel。旧CMSとnakamura-dev、unitygame、ワイルドカードのAが同じ接続先。ml/mmのMXはロリポップ、apexのMXはCloudflare。これら別サービスの利用実態・保全・移行/廃止承認はロリポップ解約前の必須条件。DNS変更なし。
 - `scripts/verify-candidate-offline.py` を追加。shin-pfのnginx/MySQLポート10107/10108停止とLocal GraphQLの停止を前後で確認、候補smoke/ブラウザQA/D1集計を読取のみ実行する。現在Local稼働中に停止前提を拒否することを確認。ユーザーPCでは別の作業も進行中のため、勝手にLocalやPC全体を終了しない。実停止試験はユーザーの協力が必要。PC完全停止状態は別端末から候補閲覧する。フォーム試験再送は必要時のみ指定テスト宛先で実施。
 - 残る前提：本番専用D1/Turnstile/Secret/監視設定、実Cron正常/異常系、手動復旧記録と保持期限、SMTP2GOの実利用量、Local停止と別端末確認、別サブドメイン/メール/旧契約棚卸し。明示承認前にmaster統合・GitHub push・本番配信・DNS変更・解約を行わない。
+
+### 2026-12-10: Local実停止試験合格
+
+- ユーザーがshin-pfのStop siteを実行。nginx/MySQLの10107/10108へのTCP接続不可とLISTENなしを確認。Local router自体は稼働し、GET /graphqlがLocal固有の502 HTML、POSTがnginxの405 HTMLを返した。初回の停止ガードはPOST405を拒否したため、両方のエラーとLocal固有のGETエラー画面の組合せを認めるよう修正。汎用OSErrorを停止成功扱いしない。
+- `python -B scripts/verify-candidate-offline.py` 終了0。停止状態を試験前後に検査。候補版411eec04-a0a1-4223-be94-62172a49e681で全77 URL HTTP200、認証拒否、プレビュー/API404、旧記事308、問い合わせconfig200、サンプル画像/CSS完全SHA、ZIP27,732,558バイト完全SHA/HEAD/Range合格。ブラウザ検索6/6、39件全文index、ランキング5、ページ送り正常、旧/Local CMS要求0、計測要求0。D1総受付1、API両受理1、要確認0。新規フォーム送信・メール再送は行わず、実配送は以前の試験結果を保持。
+- Local停止中もクラウド配信は独立動作。PC自体の電源断・別端末試験は未実施。Localはユーザーが停止した状態を維持し、勝手に起動しない。本番/DNS/master変更なし。
