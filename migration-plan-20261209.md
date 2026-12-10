@@ -196,3 +196,11 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 - ユーザー承認により、PCからの直接API試験と同じ登録済み本番SMTP2GOキーを使用する専用ブラウザQA Workerを別に作成。uchiwa-production-mail-qa.uchiwa-design.workers.dev、既存候補と同じBasic認証・noindex/no-store、専用D1（APAC、0001〜0003適用）、専用managed Turnstile（QAホストのみ）、固定管理者/テスト宛先、1受付/UTC日、期限2026-12-11 08:44:19 UTC（17:44:19 JST）、期限後は503。routes・preview URL・Cronなし。既存候補・本番WorkerおよびDNSは変更しない。
 - QA版803faaf1-d705-46cf-876c-0ef7bb8fef0bのデプロイ後、正式登録済み本番SMTP2GOキーとQA専用Turnstileの秘密をQA Workerのみに登録（版07a18272-93ed-454a-8a92-dfab11b6c3fd）。秘密値は出力せず、Git除外設定とDPAPI保管。qaAllowedテスト2/2、認証なし401、認証ありサイト/フォーム200、config200かつ専用sitekey一致、noindex/no-store、preview404、専用D1受付0を確認。
 - ユーザーは専用QAの/contact/で従来の検証用メールアドレスを入力して1回だけ送信し、通知・自動返信を確認する。実配送はまだ未検証。成功すればPC直接試験とWorker経由の差を切り分けられる。失敗時は再送せず、D1とActivityを照合。本試験後はQAを停止し、不要なQA用秘密・Widget・DBは結果保全と確認のうえ整理する。既存本番の切替はまだ行わない。
+
+### 2026-12-10: 本番キーの実ブラウザQA結果・サポート回答
+
+- 専用QA D1の対象名・UUID・有効期限を照合後、読取専用SQLで2026-12-10T08:51:14.518Z（17:51:14 JST）の新規受付1件を確認。admin_state=uncertain、reply_state=uncertain、両provider IDなし。フォームの入力・Turnstile・受付保存は通過したが両配送は未確認。新規受付0の準備時点から1件へ増加した。再送なし。ユーザーからの受信報告はまだ確認していない。
+- 17:59 JST頃のSMTP2GO Activityは全5件のまま（午前の候補フォーム2件と既存3件）。今回の本番キーQAに対応する新規記録なし。接続済み管理者Gmailの該当通知は午前の候補試験のみ、今回の受信なし。自動返信先は別アカウントの可能性があり接続済みGmailだけで未着断定しない。Activityの不在も未送信の確証にはしない。
+- サポートチケット #424682 に08:43:01 UTC（17:43:01 JST）返信あり。request_IDと接続元IPを求めている。過去の直接試験のrequest_IDは未取得、今回もuncertain時にHTTP status/error/request_IDを保存しない実装のため遡及取得不可。Cloudflare実Workerの送信元IPも未確認。推測で提出しない。追加照会は同じチケットへ、送信は別途判断。
+- 実公開ブラウザ経由でも本番キーを用いた配送の成功は確認できなかった。今回のSMTP2GO応答がHTTP400だったかも不明であり、前回の400と同一原因とは断定しない。既存候補キーの午前の成功とは区別する。候補D1受付1・未解決0、本番D1受付0・未解決0、元master/origin/master c8a5f56。新規メール送信・クラウド設定・DNS・本番切替なし。
+- 次の工程はサポートへの今回の追加結果の共有と、必要なら秘密・本文・宛先を記録しない診断強化の隔離試験（既存受付を再送しない、別の実送信は承認後）。専用QAは1受付/UTC日の制限と既存期限を維持。本番フォーム/監視は無効、secret未登録、ready_to_switch=false。QAの削除・延長・本番公開は行わない。
