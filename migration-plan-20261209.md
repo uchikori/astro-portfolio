@@ -270,3 +270,11 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 - 既に検証済みの同じ一時版を100%再有効化。readiness HTTP200×2、新規POST1回、HTTP200/JSON/status=sent/total=2。D1 last_attempt_at=last_success_at=1796906274339、fingerprintあり。Gmailで21:37:54 JST（12:37:54 UTC）に実警告メール受信（ID 1a25ff5eb743bd5a、件名 [Contact monitor] Delivery review required）。要確認受付2、管理者通知/自動返信の送信結果不明2/2、他カテゴリ0、個人情報なし、自動再送なしの文言を確認。実Cloudflare Email Service binding・監視本体・D1・受信の全経路合格。HTTPから監視本体を起動した隔離試験であり、本番Cron実発火/本番ホストでの受信確認とは区別。
 - 一時版を元のQA版1d7226e3-a332-4997-a813-58ba842bf53eへ復元し、認証・フォーム200/config200・preview404・noindex/no-storeのsmoke合格。QA受付4件/uncertain2件不変、候補受付2件・未解決0、本番受付0、本番版4839e7b4不変。問い合わせ再送なし、本番・DNS・旧サービス変更なし。
 - 残る切替条件: 保存期間決定、DNSの直前バックアップと切り戻し手順、PC完全停止時の別端末確認、切替承認、本番ホストの実Turnstile・配送・Cron/GA4/SEO動作確認。旧サービス棚卸しと解約は別工程。ready_to_switch=false。
+
+### 2026-12-10: DNS再保全と切替手順の整備
+
+- ユーザー指示で切替前準備を継続。公式Cloudflare DashboardのBIND export HTTP200をprivate ops/dns-rollback-20261210-2143.txt（2943 bytes、SHA-256 6ffbdffe58c8c68ac811c5d2e38e07b65c04a62b1192843c15291e5cd6875414）へ保存。22非コメント行（SOA含む）、cf-proxiedタグ9行、前回とSOA以外完全一致。wwwの旧Vercel CNAME・TTL=1(自動)・DNS-onlyを保全。apex・メール・その他のレコード変更なし。実切替直前にも再取得する。
+- 本番Worker現行版4839e7b4、secret名2件、D1受付0、無効設定一致を再確認。b56743bからの差分は隔離監視QA用コード・文書のみ。scripts/prepare-production-cutover.pyを追加、現行の無効configを保持し、フォームのみ有効・経路/Cronなしの準備draftとwww custom domainのみ・フォーム/監視有効・15分Cronのlive draftを別々のGit除外領域に生成。Python構文検査および両draftのWrangler dry-run合格。いずれも実配信・有効化していない。
+- docs/production-cutover-20261210.mdに承認境界、wwwだけの段階的切替、TLS/フォーム/全URL/SEO/GA4/監視の確認、旧CNAMEのみ復元する手順を記載。公式Custom Domain、DNS import/export、Cron、rollback文書を確認。旧Vercel/旧CMS/CF7を維持し、全ゾーン一括importは行わない。
+- 保存方針は未承認の提案: 対応完了後1年目安、未対応/配送不明/業務上保持が必要なものは別途判断。D1は業務上の対応完了日を持たないため配送成功のみで削除判定しない。月次読取レビューと初回削除前の別途検証、バックアップ/メールボックス/委託先の保持整理が必要。自動削除は未実装、無断削除なし。
+- 既存Policy.astroの窓口メールの綴り誤りを発見（deisgn→design）。公開前修正と再ビルドが必要。保存方針と公開文言はユーザー決定待ち。PC完全停止での別端末試験は未実施（Local単独停止合格済み）。本番切替承認・切替後検証・旧契約棚卸しは残る。master/origin/master、DNS、本番配信状態を変更しない。ready_to_switch=false。
