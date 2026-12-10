@@ -1,0 +1,20 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { qaAllowed, HOST, RECIPIENT } from "../worker/mail-qa.mjs";
+const now=Date.now();
+const env={MAIL_QA_EXPIRES:new Date(now+3600000).toISOString(),CONTACT_HOSTNAME:HOST,
+  CONTACT_FROM:"info@uchiwa-design.net",CONTACT_TO:"info@uchiwa-design.net",
+  CONTACT_REPLY_TO:"info@uchiwa-design.net",CONTACT_TEST_EMAIL:RECIPIENT,CONTACT_DAILY_LIMIT:"1"};
+const request=new Request("https://"+HOST+"/contact/");
+test("exact dedicated hostname and fixed recipient policy",()=>{
+  assert.equal(qaAllowed(request,env,now),true);
+  assert.equal(qaAllowed(new Request("https://www.uchiwa-design.net/"),env,now),false);
+  for(const key of ["CONTACT_FROM","CONTACT_TO","CONTACT_REPLY_TO","CONTACT_TEST_EMAIL","CONTACT_HOSTNAME","CONTACT_DAILY_LIMIT"]){
+    assert.equal(qaAllowed(request,{...env,[key]:"other"},now),false,key);
+  }
+});
+test("expiry and invalid or excessive lifetime fail closed",()=>{
+  for(const t of ["", "invalid", new Date(now-1).toISOString(),new Date(now+86400001).toISOString()]){
+    assert.equal(qaAllowed(request,{...env,MAIL_QA_EXPIRES:t},now),false);
+  }
+});
