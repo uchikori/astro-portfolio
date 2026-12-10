@@ -46,7 +46,7 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 | 3. Astro隔離・保全 | 完了 | master維持、専用worktree・復元ポイント・環境変数等9ファイルの照合済みバックアップ |
 | 4. Local接続 | 完了 | Local GraphQLから記事39・実績12を全生成。実機で既存下書きと公開記事のプレビュー合格、ユーザー側も確認済み。非公開fixtureによるWP自動保存反映7項目合格・fixture削除。公開漏洩防止の再ビルド監査合格 |
 | 5. 依存解消・静的化 | 静的配信・検索・GA4読み取り合格 | 70種類の生メディア・SEO用URLを変換、旧CMS/Local参照とも0、25MiB超0、画像欠落0。ZIP実配信・検索6/6成功。GA4実API取得・集計試験合格、本番計測は切替後確認 |
-| 6. 問い合わせ移植 | 正常経路・独立通知経路成功、復旧統合済み、本番配送確認残 | CF7互換、Turnstile/D1、二重送信防止8/8、検証受付1件・2通受信。監視12/12、復旧11/11、Cloudflare独立通知受信。候補・本番D1 0003済み。新本番キーの実配送は不明、再送せず照合。実Cron、復旧記録実適用、保持期間、本番Secret登録は残る |
+| 6. 問い合わせ移植 | 復旧監視の候補反映済み、本番配送確認残 | CF7互換、Turnstile/D1、二重送信防止8/8、検証受付1件・2通受信。監視12/12、復旧11/11、実ローカルWorkers/D1 6段階合格。旧候補Cron直近10/10成功。新候補5041c23e公開済み。最新版Cron実行履歴・実障害通知、保持期間、本番Secret登録・本番メール配送は残る |
 | 7. クラウド試験公開 | 合格 | 保護付き候補一括deploy、77/77 URL、認証拒否、noindex、ZIP実配信、検索6/6、旧URL308、ユーザー目視、フォーム2通受信、独立監視経路1通受信。監視Cron有効化済み・実障害時の動作は未検証 |
 | 8. 自動公開と総合QA | 一括公開・Local実停止・本番ローカルdry-run合格 | 候補build→検査→実deploy→smoke/検索の一括実行成功。本番専用distも監査/ZIP/dry-run成功。Local停止中の全77ページ・検索・ZIP・D1合格。本番専用DB・認証を準備、公開なしの設定13/13・dry-run合格。PC完全停止試験、実Workerの秘密登録・配送確認は残る |
 | 9. 本番切替 | 未承認 | 差分レビュー、明示承認後のmaster統合・本番配信・DNS切替、切り戻し試験 |
@@ -174,3 +174,11 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 - 追記専用復旧イベント0003を候補にも適用し、両DBの読取集計合格（候補1件・要確認0、本番0件）。監視に有効な復旧イベントの判定を追加、個別のadmin/reply、元状態不変、reopen、欠落schema停止を回帰検証12/12。復旧CLI11/11。draftはprivate領域にのみ作成、実適用は管理者の確認を要する。候補の公開Workerは旧版維持（Local停止中のためfresh build付き再公開を行わない）。本番前に実Cron・障害経路確認、保持期間決定、実配送確認を行う。
 - SMTP2GO実利用は試験前5/1000通、残995、2027-01-09リセット、実アカウント情報で支払い失敗なし・downgrade予約なし。旧DNS/HTTP棚卸しは `docs/legacy-host-inventory-20261210.md` に記録。unitygame HTTP/HTTPS200、nakamura-dev403、ml/mmのMX残存、ワイルドカード用途未確認。契約管理画面の全量棚卸しと別サービスの移行/廃止判断が残る。
 - 本番DNS・Vercel・master・GitHub・ロリポップ契約は変更なし。Local停止維持。次の合格条件は本番専用キーの配送結果確定、候補新監視のfresh build/実Cron、独立した非公開Workerの作成・Secret登録承認、本番切替承認、旧サービス保全。保存期間の提案は解決済み1年/未解決は解決まで、未承認のため削除しない。
+
+### 2026-12-10: 最新候補の再公開と監視確認
+
+- 前回の本番送信キー照合で登録応答のキーを別のDPAPI暗号化ファイル（Git除外の production-smtp2go-registered.dpapi）に保全し、管理者宛の別件試験1通のみ実施したがHTTP400、詳細コード不明。前回の送信不明も未解決。追加の認証診断はツール安全性チェックで実行できなかったため、再試行・自動再送・本番フォーム有効化を行わない。配送成功扱いしない。
+- ユーザーがshin-pfを起動。Local GraphQL接続、移行コミット00dcc46 clean、master/origin/master c8a5f56を確認。publish-candidate.py --deployを完全実行、終了0。ログはbackups/local-cms-ops/publish-20261210T080828317913Z、最新版5041c23e-c087-4970-89fa-0de997ae8769（17:13 JST）、前版411eec04-a0a1-4223-be94-62172a49e681。公開39/12、77 sitemap、78 HTML、公開物/秘密/計測監査、全回帰試験・dry-run・公開後smoke・ブラウザQA合格。77/77 HTTP200、認証拒否、preview/API404、旧URL308、ZIP SHA/HEAD/Range、検索6/6、ランキング5、旧CMS/計測要求0。候補D1受付1・未解決0、本番D1受付0・未解決0。新規問い合わせ送信なし。
+- 旧版のCloudflare管理画面Cron履歴（UTC 05:45:50〜08:00:50、JST 14:45:50〜17:00:50）直近10/10成功、CPU0.559〜2.016ms。15分間隔でLocal停止中にも動作。新しい候補版のCron実行履歴は確認時点で未掲載、旧版実績を新版実績と混同しない。
+- 実Miniflare/Workers runtimeと隔離D1（永続化なし）による監視統合試験6段階合格。初回はMiniflareの新APIに旧形式を渡し構成エラー、公式同梱のconvertV4MiniflareOptionsで修正し再実行合格。正常、障害、重複抑制、片側復旧、両側復旧、reopen、元の受付状態不変を検証。模擬メールのみ、実D1/メールに変更なし。再現用scripts/test-contact-monitor-runtime.mjsを追加し、次回候補公開の回帰検査へ組み込む。新しいスクリプト単体合格（一括公開は追加前に実施済み）。
+- Localはユーザー起動状態を維持。本番Worker作成・secret登録・DNS・Vercel・master・GitHub・契約には変更なし。残作業は新版実Cron・実障害時通知、本番メール配送確認、保存方針、非公開本番Workerの初回作成承認・秘密登録、本番切替承認、旧サービス保全/解約判断。
