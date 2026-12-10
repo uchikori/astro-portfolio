@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { qaAllowed, HOST, RECIPIENT } from "../worker/mail-qa.mjs";
+import { qaAllowed, documentedKeyFormat, HOST, RECIPIENT } from "../worker/mail-qa.mjs";
 const now=Date.now();
 const env={MAIL_QA_EXPIRES:new Date(now+3600000).toISOString(),CONTACT_HOSTNAME:HOST,
   CONTACT_FROM:"info@uchiwa-design.net",CONTACT_TO:"info@uchiwa-design.net",
@@ -16,5 +16,12 @@ test("exact dedicated hostname and fixed recipient policy",()=>{
 test("expiry and invalid or excessive lifetime fail closed",()=>{
   for(const t of ["", "invalid", new Date(now-1).toISOString(),new Date(now+86400001).toISOString()]){
     assert.equal(qaAllowed(request,{...env,MAIL_QA_EXPIRES:t},now),false);
+  }
+});
+test("only documented format boolean is returned, never the credential",()=>{
+  const fake="api-"+"x".repeat(32);
+  assert.equal(documentedKeyFormat(fake),1);
+  for(const value of [undefined,"", "api-"+"x".repeat(12), fake+"\n", " "+fake, fake.slice(0,-1)+" ", "other-"+"x".repeat(32)]){
+    assert.equal(documentedKeyFormat(value),0);
   }
 });
