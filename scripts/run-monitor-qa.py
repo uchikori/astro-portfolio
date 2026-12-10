@@ -20,6 +20,13 @@ with requests.Session() as s:
     with (OPS/"monitor-qa-live-attempt-20261210.json").open("x",encoding="utf-8") as f:
         json.dump({"attempted":True,"worker":cfg["name"]},f)
     r=s.post(url,headers={"Origin":BASE},timeout=30,allow_redirects=False)
-    result=r.json()
-    print("Monitor QA HTTP",r.status_code,"status",result.get("status"),"total",result.get("total"))
+    # Record a status and response classification even for Cloudflare edge
+    # HTML/error pages. Never print response text, auth or private input.
+    print("Monitor QA HTTP",r.status_code,"JSON content type",
+          r.headers.get("Content-Type","").lower().startswith("application/json"),flush=True)
+    try:
+        result=r.json()
+    except ValueError:
+        raise SystemExit("Non-JSON response; inspect remote logs and D1, do not retry") from None
+    print("Expected monitor success",result=={"status":"sent","total":2"})
     assert r.status_code==200 and result=={"status":"sent","total":2}
