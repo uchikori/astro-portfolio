@@ -84,6 +84,13 @@ def main():
     if before!=after:
         raise RuntimeError("Public article IDs changed during preflight")
     result=checks.inspect(after,DIST,production=True,require_redirect=True)
+    policy=(DIST / "contact/index.html").read_text(encoding="utf-8")
+    for phrase in ("対応完了後1年間", "CloudflareおよびSMTP2GO", "info@uchiwa-design.net"):
+        if phrase not in policy:
+            raise RuntimeError("Compiled contact privacy policy missing required text")
+    if "info@uchiwa-deisgn.net" in policy:
+        raise RuntimeError("Compiled contact privacy policy contains old email typo")
+    result["privacy_policy"]="PASS"
     run("static-audit",[*py,"scripts/audit-static-cms.py","dist-production","--manifest",".astro/cms-downloads-production.json","--report",str(folder/"audit.json")])
     run("downloads",[*node,"node","scripts/test-cms-downloads.mjs","--production"])
     for name in ("contact","local-preview","site-routing","analytics-ranking","contact-monitor"):
@@ -103,7 +110,7 @@ def main():
         "artifacts":digest_tree(DIST),"manifest_sha256":hashlib.sha256(MANIFEST.read_bytes()).hexdigest(),
         "contact":"disabled","monitor":"disabled","remote_deployment":False,
         "ready_to_switch":False,
-        "remaining_gates":["production SMTP delivery","private Worker creation and secret registration approval","live failure notification","retention decision","explicit domain cutover approval"]})
+        "remaining_gates":["verify current private production deployment","PC power-off independent device check","fresh DNS rollback evidence","explicit domain cutover approval","post-cutover production delivery and cron checks"]})
     (folder/"preflight.json").write_text(json.dumps(result,indent=2,ensure_ascii=True),encoding="utf-8")
     print(json.dumps(result,ensure_ascii=True),flush=True)
     print("Preflight PASS; not permission to publish",flush=True)
