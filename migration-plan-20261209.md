@@ -189,3 +189,10 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 - 本番SMTP2GOの2件の管理者試験はGmail受信0・Activity全5件中該当0を再確認。15:48:25 JSTの結果不明、15:56:42 JSTのHTTP400は原因未確定、追加送信なし。公式のAPI応答コード資料（https://developers.smtp2go.com/docs/response-codes）を確認。提供元照会用英語ドラフトはGit除外領域backups/local-cms-ops/smtp2go-support-draft-20261210.mdに作成、未送信。秘密値・私的宛先を含まない。
 - `scripts/preflight-production.py --fresh` を追加（4a8dc00）し、cleanな移行ブランチで実行、終了0。ログbackups/local-cms-ops/production-preflight-20261210T082051240512Z。最新Local公開39/12、77 sitemap、78 HTML、9380ファイル、902398994 bytes。静的監査、ZIP、問い合わせ、プレビュー、経路、ランキング、監視、隔離Workers/D1、設定/復旧試験、無効本番設定dry-runがすべて合格。全成果物SHA-256 1807c9001f025d26fc0d00a3f290fef709d29ea37bc7ea5026b0f62b7e57e55d、manifest SHA-256 caf2b3985c5eeda2fa677163813ab7f524f7e65e66b13c9a3550b4e95c2f0bec。証跡はpreflight.json。ソースcommit・Local公開ID前後一致を確認。ready_to_switch=false、実公開・メール送信・秘密登録なし。
 - 次の明示判断はSMTP2GOへの照会送信と非公開本番Worker初回作成の承認。実配送確認、保持期間決定、実障害通知、独自ドメイン切替承認は別のゲート。既存候補キーの本番流用やメール機能を欠いたままの切替は行わない。Local起動維持。本番サイト・DNS・master・契約変更なし。
+
+### 2026-12-10: 本番キーのブラウザ実送信試験準備
+
+- SMTP2GOサポートへの照会はユーザーがメール認証し正式受付を確認。非公開本番Worker初回作成成功、版4c20b475-b75f-4143-a33a-07591a49e9c7。独自ドメイン・workers.dev・preview URL・フォーム・監視は無効、secret未登録。
+- ユーザー承認により、PCからの直接API試験と同じ登録済み本番SMTP2GOキーを使用する専用ブラウザQA Workerを別に作成。uchiwa-production-mail-qa.uchiwa-design.workers.dev、既存候補と同じBasic認証・noindex/no-store、専用D1（APAC、0001〜0003適用）、専用managed Turnstile（QAホストのみ）、固定管理者/テスト宛先、1受付/UTC日、期限2026-12-11 08:44:19 UTC（17:44:19 JST）、期限後は503。routes・preview URL・Cronなし。既存候補・本番WorkerおよびDNSは変更しない。
+- QA版803faaf1-d705-46cf-876c-0ef7bb8fef0bのデプロイ後、正式登録済み本番SMTP2GOキーとQA専用Turnstileの秘密をQA Workerのみに登録（版07a18272-93ed-454a-8a92-dfab11b6c3fd）。秘密値は出力せず、Git除外設定とDPAPI保管。qaAllowedテスト2/2、認証なし401、認証ありサイト/フォーム200、config200かつ専用sitekey一致、noindex/no-store、preview404、専用D1受付0を確認。
+- ユーザーは専用QAの/contact/で従来の検証用メールアドレスを入力して1回だけ送信し、通知・自動返信を確認する。実配送はまだ未検証。成功すればPC直接試験とWorker経由の差を切り分けられる。失敗時は再送せず、D1とActivityを照合。本試験後はQAを停止し、不要なQA用秘密・Widget・DBは結果保全と確認のうえ整理する。既存本番の切替はまだ行わない。
