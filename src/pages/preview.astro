@@ -33,6 +33,10 @@ import { parse } from "ultrahtml";
 // サーバーサイドレンダリングを指定することで、動的なAPI通信を可能にする
 export const prerender = false;
 
+if (import.meta.env.WP_CMS_STATIC === "1") {
+  return new Response("Not found", { status: 404, headers: { "X-Robots-Tag": "noindex" } });
+}
+
 // URLから記事IDを取得
 const id = Astro.url.searchParams.get("id");
 

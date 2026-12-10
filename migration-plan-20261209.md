@@ -1,0 +1,81 @@
+# ロリポップ解約に向けた移行計画（2026-12-09）
+最終更新: 2026-12-10。正式な移行・進捗管理文書。本番環境・DNS・masterは移行前のまま維持。Local復元完了、隔離ブランチでAstro接続の検証中。以下の初期調査結果は履歴として保持し、末尾の最新進捗と合格条件を優先する。
+
+## 確認済みの現状
+- 公開GraphQL（shin-pf.uchiwa-design.net/graphql）: posts 12件、allWebTips 39件、両方ページング残なし。本番 sitemap-0.xml は78 URL、記事39・実績12で一致。
+- src/lib/wordpress.js: WPGraphQL、DB ID、投稿/カスタム投稿、class/カテゴリ/タグ、ACF等のフィールド、GA4ランキング。公開ページはSSG。preview.astro と api/preview-data.js の2つのみ明示的に prerender=false。
+- contact.astro: CF7フォームID 5（.env、デフォルト166）、ブラウザから /wp-json/contact-form-7/v1/contact-forms/5/feedback にFormDataをPOST。名前・カナ・会社（任意）・メール・種別4択・本文・同意、入力検証、送信制御、mail_sent成功表示、失敗表示。functions.php（未追跡のコピー）にはカナ検証、WordPress側プレビュー転送、旧thanks遷移。実際のサーバーの設定と同一か未確認。
+- CF7 Mail/Mail(2)、送信先・差出人・Reply-To・本文・追加ヘッダー・追加設定、プラグイン・スパム対策、保存/外部連携は管理画面確認必須。自動返信の有無は未確認。メールは未送信。
+- WordPress画像: Picture/getImage の最適化以外に、worksの生HTML、記事のHTMLフォールバック、JSON-LD image、works OGP、srcset・リンク・動画など旧ホスト残留経路。既存distの11記事HTMLに旧メディアURL、contactに旧CF7 URL。distは2026-08-05の古い/部分的成果物（HTML30、全340ファイル約280.6MB）で再利用不可。
+- 25MiB超の公開候補: fresnel_back.mov 54,604,516 bytes、kv.mp4 49,357,199、kv_noise.mp4 51,453,403。Kvの現役参照はconverted版。FresnelBGはBaseでコメントアウト、Videoコンポーネントの参照有無と実際の実行時参照を精査後、配信対象から除外または変換。原本保存。
+- .envのCF_PAGES_URLはhttp://localhost/。本番ビルドのsiteはhttps://www.uchiwa-design.netに固定し、ローカル接続先と分離。
+- Vercel redirect /web-tips/1970/ -> /web-tips/1582 を引き継ぐ。sitemapの/preview/は公開対象外にする（旧URLは安全な404/410等を検討）。認証なしでIDを受け取りWordPressの認証情報で下書きを取得する既存APIは公開リスク。ローカル専用・no-store・アクセス制御。本番で下書きデータを取得できないことを検証。
+- 検索: search.astroは本文も検索するコードだがfetchAllBlogPostsの一覧GraphQLはcontentを取得しない。現状はタイトル・class中心になる可能性。仕様維持と本文検索修正を分けて検証。
+- APIエラーを空一覧/本文欠落で握りつぶす経路あり。公開ビルドは失敗時停止、件数・ID・内容差分検証、GA4ランキングはキャッシュ/フォールバック。Vercel AnalyticsはCloudflareに移行する際に切替検討、GTM/GA4/AdSense維持。
+- 公開DoH（Google・Cloudflare）でNS brit/david.ns.cloudflare.com、MX route1/2/3.mx.cloudflare.netを確認。一部通常DNS応答は旧ムームーNS・mx01.lolipop.jp。受信転送ログ・実受信と全DNSゾーンの棚卸しは未完。ロリポップ契約上のドメイン/サブドメイン/DB/FTP/メールボックス全量は未確認。
+
+## 推奨構成
+LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static AssetsをWranglerで公開。/api/contact のみWorkerで処理。Turnstile Siteverify必須、SMTP2GO APIの鍵はWorker secret。Cloudflare Email Routing→GmailとThunderbirdは維持。Vercel Hobbyは非商用のみ、商用ポートフォリオはCloudflareへ。移行中は既存本番維持。
+- Cloudflare静的配信無料・ファイル上限20,000、個別25MiB。Worker free 100,000 requests/日。SMTP2GO free 1,000通/月・200通/日（通常送信と共有）。Turnstile free。R2は必要時のみ、超過費用に注意。
+- 公式: https://vercel.com/docs/plans/hobby
+- https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/
+- https://developers.cloudflare.com/workers/platform/limits/
+- https://developers.cloudflare.com/workers/static-assets/routing/static-site-generation/
+- https://developers.cloudflare.com/workers/static-assets/redirects/
+- https://developers.cloudflare.com/turnstile/get-started/server-side-validation/
+- https://support.smtp2go.com/hc/en-gb/articles/223087947-Free-Plan
+- https://localwp.com/help-docs/getting-started/how-to-import-a-wordpress-site-into-local/
+
+## 実行順序と合格条件
+1. ロリポップ全サービス・DNS・WPプラグイン/テーマ・バージョン・CF7全設定/メール保管を確認。SQL全体、wp-content（uploads含む）、設定・その他サイトとメールを安全に別媒体に保管、復元テスト。秘密や個人情報はGitに入れない。
+2. Localに複製。PHP/MySQL/WP/プラグイン互換、投稿ID、タクソノミー、ACF、メディア、WPGraphQLスキーマと件数を確認。シリアライズ対応でURL移行しGUID/外部リンクを無差別に書換えない。Localから旧URLに依存しない。既存本番WPを変更しない。
+3. Astroのproduction SSG設定とローカルpreviewを分離。WPメディアをビルド時に同期して公開参照を同一オリジンに正規化（元パスと版管理、srcset/link/poster/video/CSS/OGP/JSON-LDも検証、非公開メディア除外）。画像最適化はローカルで生成。公開URL、末尾スラッシュ、404、redirect、canonical/robots/構造化データを維持。大きい動画は配信対象だけ選定または圧縮。ビルド停止条件と配信物シークレット検査を追加。
+4. CF7管理画面の実設定を確定後、Workerを互換実装。既存入力UI・メッセージ維持。サーバー側必須/カナ/メール/種別allowlist/同意/サイズ上限、Turnstile token検証とhostname/action、レート制限、固定管理者宛/固定認証済みFrom、Reply-Toは検証済み問い合わせ元、メール内容・自動返信は現仕様に準拠、宛先の任意指定不可。API応答と配送を区別、通知成功後に返信だけ失敗した場合の重複防止・再試行方針を用意。PIIをログに残さない。秘密はWorker secret。テスト送信先で検証後、明示的に本番へ。
+5. ローカルの公開コマンド（例 npm run publish）: Local接続チェック→同期→GA取得/ビルド→78 URLの基準と比較（previewを除く意図した変更のみ）→リンク/画像・動画・旧ホスト参照・サイズ・秘密検査→Wranglerで候補環境へアップロード。候補環境noindex/アクセス制限、運用URLとSEOに注意。手動公開ボタン/ローカルWebhookは後段で検討。初期は明示的な1コマンド。
+6. 候補環境でLocalを停止し、全公開ページ/検索/ページ送り/人気記事/フォーム送信・自動返信/スパム対策/SEO/404/301/スマホとWebGLを確認。Cloudflare受信とSMTP送信・転送ログ確認。DNS切替承認後、www/apexのみ切替、旧VercelとWPはロールバック用維持。
+7. 安定運用確認後、ロリポップ停止試験・依存ゼロ・別サブドメイン移行・完全バックアップ・受信確認を完了してから解約。ドメイン契約は維持。旧WP credentialsは撤去/ローテーション、公開プレビュー経路撤去。
+
+## 最新の進捗（2026-12-10）
+
+目的: 独自ドメイン維持費を除く月額サービス費0円を目標に、デザイン・機能・公開URL・SEOを保ったままロリポップを解約する。最終候補はCloudflare Workers Static Assets＋Worker＋SMTP2GO＋Turnstile。無料枠への適合を実測して確定する。Vercel Previewは任意、現行Vercel本番は切替・安定確認まで維持する。
+
+| 工程 | 状態 | 合格条件・実績 |
+|---|---|---|
+| 1. 調査・保全 | 完了（初期対象） | 既存コード調査、WordPressバックアップ取得。契約全体とメールの最終棚卸しは工程10までに実施 |
+| 2. Local復元 | 完了 | All-in-One WP Migration成功表示、PHP 8.4.28、MySQL 8.4.0、記事39・実績12のID一致、アイキャッチ51/51 HTTP 200、71テーブル、メディア登録1007件 |
+| 3. Astro隔離・保全 | 完了 | master維持、専用worktree・復元ポイント・環境変数等9ファイルの照合済みバックアップ |
+| 4. Local接続 | ビルド成功・画面QA待ち | Local GraphQLから記事39・実績12を全生成。静的ビルド終了0、画像9002/9002、サイトマップ77 URL。本番とID/URL一致（preview除外）。ローカル下書きプレビュー認証と現行表示の比較は未完 |
+| 5. 依存解消・静的化 | 監査実施・修正待ち | 画像/動画/HTML/SEO/検索/GA4、旧ホストとLocalへの実行時依存ゼロ、配信容量・ファイル数適合 |
+| 6. 問い合わせ移植 | 未着手 | CF7実設定・Flamingo保存要件を確認し、通知・返信・検証・スパム対策・エラー処理を同等に実装。秘密はWorker側のみ |
+| 7. クラウド試験公開 | 未着手 | Cloudflare候補環境でアクセス制限/noindex。必要な場合のみVercel Preview。現行本番への影響なし |
+| 8. 自動公開と総合QA | 未着手 | 記事更新→ローカルビルド→検証→公開をコマンド化。PC停止中の全機能テスト、秘密/URL/画像/SEO確認、失敗時は公開停止 |
+| 9. 本番切替 | 未承認 | 差分レビュー、明示承認後のmaster統合・本番配信・DNS切替、切り戻し試験 |
+| 10. ロリポップ解約 | 未承認 | 全サービス・サブドメイン・メール棚卸し、受信実測、旧環境停止試験、別媒体保全と安定運用確認後に明示承認 |
+
+### 復元と既知の問題
+
+- 原本: `backups/shin-pf-uchiwa-design-net-20261209-114733-vsi7lc49k7cq.wpress`（1,388,871,589 bytes、移動前後SHA-256一致）。Git除外済み。
+- Local: `D:\Local Wp Sites\shin-pf`、`http://shin-pf.local/graphql`。PHP不一致による復元停止は8.4.28で解消、成功ダイアログのFinish操作済み。セキュリティプラグインをユーザーがOFFにした後、ログイン画面とwp-adminのHTTP 200を確認（認証済み操作の全検証とは区別）。
+- 主要なアーカイブ内ファイル（uploads/themes/plugins/languages）欠落ゼロ、サイズ差1件（AIOS設定）、Windows大小文字衝突1件、旧サーバー固有の不正パス4件。Imagick警告は残存。原本保持のうえ公開用途への影響を確認する。
+- 初回Astro試験ビルド: Node 20.18.0ではAstro 7の要件（22.12以上）を満たさない。既存設定を変更せずVolta Node 22.22.2で再試行。完全ログで78 HTML、画像9002/9002、Astro本体のビルド完了を確認。以後終了コード126、Vercel静的成果物未生成。後処理段階で失敗したことは確定、詳細原因は未特定。公開不可。
+
+### Git・切り戻し（Astroプロジェクトが対象）
+
+- 既存作業フォルダ `D:\ポートフォリオ\astro-portfolio` のmaster、コード、.env、既存未コミット・未追跡ファイルを維持する。移行前HEADは `c8a5f5667c8815d4c54a5f4b1bc960333e490ca5`（確認時origin/masterと一致）。
+- ローカル復元ポイント: `backup/pre-local-wordpress-20261210`。別worktree `backups/local-cms-worktree`、ブランチ `migration/local-wordpress` で実装・検証。環境変数コピーはGit除外。元のnode_modulesをjunctionで参照しているため、依存更新・インストール・キャッシュ書き換えに注意し、必要なら独立化する。
+- `backups/astro-pre-local-20261210/manifest.json`、`files/`、`tracked.diff` に移行前の環境変数・未コミット/未追跡9ファイルを保管、SHA-256一致確認済み。秘密を含むのでGit・配信物に入れない。現時点でバックアップブランチはローカルのみ。
+- 切り戻しは元の作業フォルダで従来の `.env` と `npm run dev` / `npm run build`（対応Nodeで実行）を使用するだけで可能。masterの既存変更を捨てるreset/cleanは不要。将来の統合後は移行コミットをrevertするか復元ポイントを別worktreeでチェックアウトし、manifestに従って必要な設定を復元する。公開切替後は旧Vercelデプロイ・DNS設定も保持して切り戻す。解約後の旧CMS依存の復元には別途サーバー復元が必要。
+- 実装の区切りで専用ブランチへローカルコミットし、検証記録を追記する。masterへのマージ、GitHubへのプッシュ、本番デプロイ、DNS変更、解約は承認前に実施しない。
+
+### 運用と公開の方針
+
+記事更新時はLocal起動→WP編集→ローカルAstroプレビュー→公開コマンド→ビルド/監査→Cloudflare配信。公開サイトにLocalへの接続や認証情報を含めない。公開プレビューAPIは廃止し、下書き閲覧はローカル専用。従来のCF7本番フォームは移植・検証完了まで維持する。テストメールは指定テスト宛先のみ。現状メール受信経路は最終確認未了。
+
+### 作業記録
+
+- 2026-12-10: ロードマップ、実績、Astro復元ポイント、承認境界を本書に統合。次の作業はビルド失敗原因の調査と配信物監査。
+- 2026-12-10: 初回の `dist/client` を新設 `scripts/audit-static-cms.py` で監査。9309ファイル・78 HTML・980,897,822 bytes、実際のHTML属性に含まれる生成アセット9000種類の欠落0（URLデコード考慮）。旧CMSホスト0、Localホスト86箇所/52ファイル、25MiB超の動画3件、サイトマップ未生成。監査は期待通り不合格。`backups/local-cms-initial-audit.json` に保存。
+- 2026-12-10: 専用ブランチにVercelアダプターを切り離した `build:local` 静的モードを追加。公開用ビルドではプレビュー2ルートを無害な404応答にし、サイトマップから除外する（実際のクラウド側404ルーティング・公開物からの除外は今後確認）。`dev:local` と既存 `dev`/`build` は保持。ローカルビルドのキャッシュをworktree内へ分離し、旧キャッシュをコピーして再利用。静的モードでのビルドと再監査を実施中。公開はしない。
+- 2026-12-10: `volta run --node 22.22.2 npm run build:local` が終了コード0（3分01秒）。画像9002/9002、79 HTML（404とプレビューの無害なスタブを含む）、サイトマップ生成成功。公開記事39・制作実績12のIDは本番・Local・生成ファイルで一致。公開サイトマップ78 URLに対して候補77 URL、差分は意図した `/preview/` の除外のみ。プレビューとAPIの静的スタブは `Not found` の9バイト、公開環境で実際に404を返す設定は未実装。
+- 2026-12-10: `python scripts/audit-static-cms.py dist --report ../local-cms-static-audit.json` で再監査。9313ファイル、980,865,154 bytes、生成アセット9000 URLの欠落ゼロ、旧CMSホスト0、Localホスト86箇所/52ファイル（78種類のURL）。内訳は生メディア70種類（PNG41/JPG24/MP4 4/ZIP1）、内部記事リンク6、priceリンク1、CF7 API1。生メディア70件すべてLocalに存在、合計76,210,244 bytes。全内部リンク先の生成ページあり。25MiB超の現行配信物3動画に加え、生メディアのZIP（27,732,558 bytes）も移行時に上限対応が必要。監査不合格は依存・容量の既知問題による。次はローカル表示比較、参照されるメディアのみの安全な同期、OGP/JSON-LD・内部リンク正規化、動画とZIPの配信方式決定、CF7移植。現段階のdistは公開禁止。
+- 2026-12-10: 保全manifestの9/9ファイルを再照合。元のmasterはc8a5f56のまま、保全対象との差はユーザー承認済みの本計画書の更新のみ。試験ビルドログ `backups/local-cms-static-build-20261210.log` と監査JSONはGit除外領域。Vercel・Cloudflareへのデプロイ、GitHubへのpush、DNS変更なし。

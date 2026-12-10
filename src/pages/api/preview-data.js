@@ -7,6 +7,9 @@ export const prerender = false;
 
 // GETメソッドのハンドラ
 export const GET = async ({ request, url }) => {
+  if (import.meta.env.WP_CMS_STATIC === "1") {
+    return new Response("Not found", { status: 404, headers: { "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
+  }
   //1. クエリパラメータから記事IDを取得
   const id = url.searchParams.get("id");
 
@@ -18,9 +21,21 @@ export const GET = async ({ request, url }) => {
     });
   }
 
-  const WP_USER = import.meta.env.WORDPRESS_USER;
-  const WP_PASSWORD = import.meta.env.WORDPRESS_PASSWORD;
+  const localCms = import.meta.env.WP_CMS_LOCAL === "1";
+  const WP_USER = localCms
+    ? import.meta.env.LOCAL_WORDPRESS_USER
+    : import.meta.env.WORDPRESS_USER;
+  const WP_PASSWORD = localCms
+    ? import.meta.env.LOCAL_WORDPRESS_PASSWORD
+    : import.meta.env.WORDPRESS_PASSWORD;
   const WP_GRAPHQL_URL = import.meta.env.WORDPRESS_API_URL;
+
+  if (localCms && (!WP_USER || !WP_PASSWORD)) {
+    return new Response(JSON.stringify({ error: "Local preview credentials are not configured" }), {
+      status: 503,
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    });
+  }
 
   // 認証情報の作成（Basic認証）
   const token = Buffer.from(`${WP_USER}:${WP_PASSWORD}`).toString("base64");

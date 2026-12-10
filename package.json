@@ -4,7 +4,9 @@
   "version": "0.0.1",
   "scripts": {
     "dev": "cross-env astro dev --host",
+    "dev:local": "cross-env WP_CMS_LOCAL=1 WORDPRESS_API_URL=http://shin-pf.local/graphql astro dev --host 127.0.0.1",
     "build": "astro build",
+    "build:local": "cross-env WP_CMS_LOCAL=1 WP_CMS_STATIC=1 WORDPRESS_API_URL=http://shin-pf.local/graphql astro build",
     "preview": "astro preview",
     "astro": "astro"
   },

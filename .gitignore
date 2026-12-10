@@ -2,9 +2,14 @@
 dist/
 # generated types
 .astro/
+.vercel/
 
 # dependencies
 node_modules/
+
+# Private WordPress migration backups (database and media)
+/backups/
+*.wpress
 
 # logs
 npm-debug.log*
@@ -15,6 +20,8 @@ pnpm-debug.log*
 
 # environment variables
 .env
+.env.local
+.env.*.local
 .env.production
 .env.example
 # macOS-specific files

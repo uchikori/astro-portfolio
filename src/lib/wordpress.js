@@ -153,8 +153,13 @@ async function wpGraphQLFetch(query, variables = {}, retries = 3) {
   };
 
   // 認証情報があれば Basic 認証を付与する
-  const authUser = import.meta.env.WORDPRESS_AUTH_USER;
-  const authPass = import.meta.env.WORDPRESS_AUTH_PASSWORD;
+  const localCms = import.meta.env.WP_CMS_LOCAL === "1";
+  const authUser = localCms
+    ? import.meta.env.LOCAL_WORDPRESS_AUTH_USER
+    : import.meta.env.WORDPRESS_AUTH_USER;
+  const authPass = localCms
+    ? import.meta.env.LOCAL_WORDPRESS_AUTH_PASSWORD
+    : import.meta.env.WORDPRESS_AUTH_PASSWORD;
   if (authUser && authPass) {
     headers.Authorization = `Basic ${btoa(`${authUser}:${authPass}`)}`;
   }
