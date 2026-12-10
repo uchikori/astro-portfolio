@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import entry from "../worker/mail-monitor-qa.mjs";
+import entry, {PROBE} from "../worker/mail-monitor-qa.mjs";
 import { HOST, RECIPIENT } from "../worker/mail-qa.mjs";
 
 test("isolated QA monitor is authenticated, disabled for all other routes, and sends once",async()=>{
@@ -26,13 +26,15 @@ test("isolated QA monitor is authenticated, disabled for all other routes, and s
       CONTACT_TEST_EMAIL:RECIPIENT,CONTACT_DAILY_LIMIT:"10",CONTACT_ENABLED:"0",CONTACT_MONITOR_ENABLED:"0",
       MONITOR_QA_ONCE:"1",CONTACT_DB:wrapper,CONTACT_MONITOR_FROM:"sender@example.invalid",CONTACT_MONITOR_TO:"operator@example.invalid",
       CONTACT_MONITOR_EMAIL:{async send(mail){sends++;assert.equal(mail.to,"operator@example.invalid");assert.ok(!mail.text.includes("fixture-private"));return {messageId:"fake"}}}};
-    const call=(method="POST",path="/api/monitor-qa",headers={},changes={})=>entry.fetch(new Request("https://"+HOST+path,{method,headers:{Authorization:auth,Origin:"https://"+HOST,...headers}}),{...env,...changes});
+    const call=(method="POST",path="/api/monitor-qa",headers={},changes={},body={probe:PROBE})=>entry.fetch(new Request("https://"+HOST+path,{method,headers:{Authorization:auth,Origin:"https://"+HOST,"Content-Type":"application/json",...headers},...(method==="POST"?{body:JSON.stringify(body)}:{})}),{...env,...changes});
     assert.equal((await call("POST","/api/monitor-qa",{Authorization:""})).status,401);
-    assert.equal((await call("GET")).status,404);
+    assert.deepEqual(await (await call("GET")).json(),{status:"ready",probe:PROBE,total:2,emailBinding:true});
+    assert.equal((await call("POST","/api/monitor-qa",{},{},{probe:"old"})).status,400);
     assert.equal((await call("POST","/api/contact")).status,404);
     assert.equal((await call("POST","/api/monitor-qa",{Origin:"https://example.invalid"})).status,404);
     assert.equal((await call("POST","/api/monitor-qa",{},{CONTACT_ENABLED:"1"})).status,503);
     assert.equal(sends,0);
+    assert.equal(db.prepare("SELECT last_attempt_at FROM contact_monitor_state").get().last_attempt_at,null);
     assert.deepEqual(await (await call()).json(),{status:"sent",total:2});
     assert.equal((await call()).status,409);
     assert.equal(sends,1);
