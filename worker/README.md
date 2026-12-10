@@ -121,6 +121,10 @@ Local停止試験はshin-pfだけをLocalアプリから停止し、移行worktr
 
 ### 本番切替の前提と切り戻し
 
+本番の最終確認は `python -B scripts/preflight-production.py --fresh` で行う。移行ブランチのclean状態、Local公開IDの前後一致、別本番dist、公開物・ZIP・回帰試験・実ローカルWorkers/D1・無効化した本番設定のdry-runを一括確認し、private領域にソースcommit・全ファイルの内容/パスのSHA-256・ZIP manifest SHA-256を記録する。引数なしでは既存成果物を再検査するだけで、再ビルド済みとは扱わない。結果は常にready_to_switch=false、公開・secret登録・DNS操作・メール送信を実施しない。公開時には同じ成果物と設定であることを照合し、別の承認を得る。
+
+切替判定の順序: (1) 本番SMTP2GO実配送確認・保持期間決定、(2) 公開経路なしの本番Worker初回作成とsecret登録の承認、(3) 既存DNS最新バックアップ・本番設定レビュー・切替承認、(4) www切替後に全URL/旧URL/SEO・実Turnstile・通知/自動返信・GA4・監視・メール受信を確認。異常時はフォーム停止のみで放置せず、旧VercelへのDNS切り戻しを実施する。既存候補キーの流用や旧CMS停止はしない。管理者通知の実障害試験は顧客データを使わず、別途検証対象とする。
+
 既存Vercel配信とロリポップを保持したままDNSのwww/apex・CNAME/A/AAAAとproxy状態を非公開バックアップに記録する。メール用MX/TXT（SPF/DKIM/DMARC等）は変更しない。候補全URL・フォーム・ZIP・検索・SEO・PC停止時動作を確認後、ユーザーの明示承認を得る。本番用Cloudflare設定に独立DB・Secret・監視を準備して、wwwの割当/切替とapex転送を個別確認する。切替失敗時は直前のDNS設定を復元し、Vercelと旧CMSへの依存を保持した旧サイトへ戻す。DNS反映は即時とは限らない。安定確認までは旧Vercel/ロリポップ契約と復元バックアップを削除しない。
 
 公式BINDエクスポート22レコードを `backups/local-cms-ops/dns-rollback-20261210.txt` に保全済み。旧CMSとnakamura-dev、unitygame、ワイルドカードのAが同じ接続先。ml/mmのMXはロリポップ。これらの利用実態・移行または廃止承認がない限りロリポップを解約しない。DNS変更前に直近のエクスポートを再取得して差分を確認する。
