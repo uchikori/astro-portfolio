@@ -182,3 +182,10 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 - 旧版のCloudflare管理画面Cron履歴（UTC 05:45:50〜08:00:50、JST 14:45:50〜17:00:50）直近10/10成功、CPU0.559〜2.016ms。15分間隔でLocal停止中にも動作。新しい候補版のCron実行履歴は確認時点で未掲載、旧版実績を新版実績と混同しない。
 - 実Miniflare/Workers runtimeと隔離D1（永続化なし）による監視統合試験6段階合格。初回はMiniflareの新APIに旧形式を渡し構成エラー、公式同梱のconvertV4MiniflareOptionsで修正し再実行合格。正常、障害、重複抑制、片側復旧、両側復旧、reopen、元の受付状態不変を検証。模擬メールのみ、実D1/メールに変更なし。再現用scripts/test-contact-monitor-runtime.mjsを追加し、次回候補公開の回帰検査へ組み込む。新しいスクリプト単体合格（一括公開は追加前に実施済み）。
 - Localはユーザー起動状態を維持。本番Worker作成・secret登録・DNS・Vercel・master・GitHub・契約には変更なし。残作業は新版実Cron・実障害時通知、本番メール配送確認、保存方針、非公開本番Workerの初回作成承認・秘密登録、本番切替承認、旧サービス保全/解約判断。
+
+### 2026-12-10: 新版Cron実行と本番一括preflight
+
+- 候補版5041c23eの公開後、17:15:50 JSTのCron実行成功をCloudflare管理画面で確認（CPU4.014ms）。候補D1受付1・未解決0、本番0。正常時の実Cron合格であり、障害時の実通知送信は未試験。
+- 本番SMTP2GOの2件の管理者試験はGmail受信0・Activity全5件中該当0を再確認。15:48:25 JSTの結果不明、15:56:42 JSTのHTTP400は原因未確定、追加送信なし。公式のAPI応答コード資料（https://developers.smtp2go.com/docs/response-codes）を確認。提供元照会用英語ドラフトはGit除外領域backups/local-cms-ops/smtp2go-support-draft-20261210.mdに作成、未送信。秘密値・私的宛先を含まない。
+- `scripts/preflight-production.py --fresh` を追加（4a8dc00）し、cleanな移行ブランチで実行、終了0。ログbackups/local-cms-ops/production-preflight-20261210T082051240512Z。最新Local公開39/12、77 sitemap、78 HTML、9380ファイル、902398994 bytes。静的監査、ZIP、問い合わせ、プレビュー、経路、ランキング、監視、隔離Workers/D1、設定/復旧試験、無効本番設定dry-runがすべて合格。全成果物SHA-256 1807c9001f025d26fc0d00a3f290fef709d29ea37bc7ea5026b0f62b7e57e55d、manifest SHA-256 caf2b3985c5eeda2fa677163813ab7f524f7e65e66b13c9a3550b4e95c2f0bec。証跡はpreflight.json。ソースcommit・Local公開ID前後一致を確認。ready_to_switch=false、実公開・メール送信・秘密登録なし。
+- 次の明示判断はSMTP2GOへの照会送信と非公開本番Worker初回作成の承認。実配送確認、保持期間決定、実障害通知、独自ドメイン切替承認は別のゲート。既存候補キーの本番流用やメール機能を欠いたままの切替は行わない。Local起動維持。本番サイト・DNS・master・契約変更なし。
