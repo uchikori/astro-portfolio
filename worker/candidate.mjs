@@ -16,7 +16,8 @@ export async function authorized(request, env) {
 export default {
   async fetch(request, env) {
     if (!await authorized(request, env)) return deny();
-    const response = await site.fetch(request, env);
+    // Even if enabled for testing, this entry point must never send to arbitrary visitors.
+    const response = await site.fetch(request, {...env, CONTACT_TEST_ONLY:"1"});
     const headers = new Headers(response.headers);
     headers.set("X-Robots-Tag","noindex, nofollow, noarchive");
     headers.set("Cache-Control","private, no-store");

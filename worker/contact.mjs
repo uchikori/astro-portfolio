@@ -10,7 +10,8 @@ function validEmail(v) { return typeof v === "string" && v.length <= 254 && EMAI
 function configOK(env) {
   return !!(env.CONTACT_DB && env.TURNSTILE_SECRET && env.TURNSTILE_SITEKEY && env.SMTP2GO_API_KEY &&
     validEmail(env.CONTACT_FROM) && validEmail(env.CONTACT_TO) && validEmail(env.CONTACT_REPLY_TO) &&
-    env.CONTACT_HOSTNAME && env.CONTACT_ENABLED === "1");
+    env.CONTACT_HOSTNAME && env.CONTACT_ENABLED === "1" &&
+    (env.CONTACT_TEST_ONLY !== "1" || validEmail(env.CONTACT_TEST_EMAIL)));
 }
 export function validateContact(input) {
   const data = {}, invalid = [];
@@ -104,6 +105,9 @@ export async function handleContact(request, env, fetcher=fetch) {
   try { input=await boundedJSON(request); } catch { return error(400); }
   const {data,invalid}=validateContact(input);
   if (invalid.length) return json({status:"validation_failed",message:"入力内容に問題があります。確認して再度お試しください。",invalid_fields:invalid},400);
+  if (env.CONTACT_TEST_ONLY === "1" && data["your-mail"].toLowerCase() !== env.CONTACT_TEST_EMAIL.toLowerCase()) {
+    return json({status:"validation_failed",message:"検証環境では指定のテスト用メールアドレスのみ利用できます。",invalid_fields:[{field:"your-mail",message:"指定のテスト用メールアドレスを入力してください。"}]},400);
+  }
   if (typeof input.id !== "string" || !UUID.test(input.id) || typeof input.token !== "string" || input.token.length < 1 || input.token.length > 2048) return error(400);
   const id=input.id.toLowerCase(), payload=JSON.stringify(data), hash=await digest(payload);
   const db=env.CONTACT_DB;

@@ -107,3 +107,13 @@ test("malformed JSON, oversized body and storage unavailable",async()=>{
   assert.equal((await f.call(f.payload())).status,503);
   assert.equal(f.mails.length,0);
 });
+test("candidate rejects all but configured test recipient, missing allowlist fails closed",async()=>{
+  const f=fixture({env:{CONTACT_TEST_ONLY:"1",CONTACT_TEST_EMAIL:base["your-mail"]}});
+  assert.equal((await f.call(f.payload({"your-mail":"other@example.invalid"}))).status,400);
+  assert.equal(f.mails.length,0); assert.equal(f.checks.length,0);
+  assert.equal((await f.call(f.payload())).status,200);
+  assert.equal(f.mails.length,2);
+  const g=fixture({env:{CONTACT_TEST_ONLY:"1"}});
+  assert.equal((await g.call(g.payload())).status,503);
+  assert.equal(g.mails.length,0);
+});

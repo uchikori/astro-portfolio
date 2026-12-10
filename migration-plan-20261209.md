@@ -117,3 +117,9 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 - ユーザーがuchiwa-design.workers.devを登録。2026-12-10、保護付き候補Workerを実デプロイし終了0。URL https://uchiwa-contact-candidate.uchiwa-design.workers.dev 、version f4ace329-e0bd-4c1a-a0dd-9cccdaa69df8。アセット7113件転送・2266件既存と報告。メール無効、全パスWorker優先、独自ドメイン割当なし。認証情報は移行worktreeのGit除外済み .astro/candidate-auth.json に保持。
 - scripts/candidate-smoke.pyの実環境試験終了0：未認証・誤認証で代表ページ/静的アセット/メディア/サイトマップ/API/ZIPの401拒否、認証後77/77ページHTTP 200、noindex/no-store、preview/API等404、問い合わせconfig503、ZIPの完全SHA-256・HEAD・Range206、代表CSS/メディアのハッシュ一致。報告backups/local-cms-candidate-smoke.json。次は実Turnstile、SMTP2GO、メール送信と履歴運用、表示・検索・GA4の総合QA。既存本番/DNS/master変更なし。
 - ユーザーが実際に検証サイトを閲覧し、画像・ページデザイン・表示について問題なさそうとの確認を得た。目視確認済みとして記録する。全ページの厳密な表示同等性、検索・GA4・問い合わせの実配送、下書きプレビュー、公開自動化の検証および本番切替の承認とは区別する。
+
+### 2026-12-10: Turnstile実環境設定とSMTP2GO連携準備
+
+- Cloudflareの公式Wrangler 4.172.1で検証専用managed widget uchiwa-contact-candidateを新規作成。許可hostnameは検証サイトの1件のみ、pre-clearanceなし。TURNSTILE_SECRETをWorker secretとして登録し、公開サイトキーとhostnameをGit除外済み候補設定に反映。既存ウィジェット・DNS・本番環境には変更なし。
+- candidate entryでCONTACT_TEST_ONLYを強制し、指定テスト用メールアドレス以外を拒否。許可先未設定でもfail closed。管理者通知先・送信元は既存業務アドレス、テスト自動返信先は所有Gmail、日次上限2件を暫定設定。実配送前にSMTP2GO側の認証済み送信元を確認する。通常の公開用entryにはテスト制限を適用しない。
+- 模擬テスト8/8合格。候補Workerへの再デプロイ成功（version 78bd442c-7e24-428f-8aee-3e8200190e09）。CONTACT_ENABLED=0を維持。SMTP2GO_API_KEYは未登録、実Turnstile認証・実送受信は未実施。SMTP2GOで検証専用のemail/send権限のAPIキーを発行し、Cloudflareの候補WorkerへSecretとして登録するユーザー操作が必要。既存ThunderbirdのSMTP設定は維持。秘密鍵をチャット、Git、公開成果物に含めない。
