@@ -262,3 +262,11 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 - 実警告試験は本番や候補のDBを使わず、既存mail QAの4受付（2件両uncertain、2件両submitted）を対象に320bcfeで認証・Origin・期限・固定DB・固定宛先・通常フォーム無効・一度限りの監視呼出しを準備。ローカル模擬単体合格、最初のdry-runのPowerShell引数組み立て失敗をPython subprocessで修正してdry-run終了0。QA baseline 1d7226e3を確認して一時版e2b4fe8d-843f-4358-a7ee-c1ef50004360へ反映。全vars/専用D1/検証済み宛先binding照合済み。未認証GET401・認証GET404を確認後に1回だけPOST、非JSON応答のため試験失敗/HTTP statusの記録不足。原因未特定。再送なし、attempt marker保全。QA monitor_stateのlast_attempt_at/last_success_atはnull、受付4件/uncertain 2件不変、Gmailで新規監視通知なし。警告メール送信成功とは扱わない。
 - QA rollback実行、旧版1d7226e3-a332-4997-a813-58ba842bf53eが100%（12:30:34.3913Z）に復元。直後smokeの/contact/404は再度読取確認で解消し、認証・フォーム・config・preview404・noindex/no-store合格。元の本番用キーを含むQA版を保持。QA一時版は無効。テスト用POSTの診断を改善（HTTP status/content-typeだけ、raw body非出力）。次に実監視の原因を調査し、必要なら実scheduled handlerにより検証する。今回の試験を自動で再試行しない。
 - 本番切替は未承認、現時点ready_to_switch=false。最新DNS保全、実警告通知、保存期間、PC完全停止状態の別端末確認、旧契約棚卸し、切替後の実本番フォーム/Turnstile/GA4/通知確認、明示承認が残る。Localは起動状態を維持。master/origin/masterとVercel/ロリポップ契約は変更しない。
+
+### 2026-12-10: 隔離QAでの障害監視実通知成功
+
+- 前回一時版の公開から切り戻しまで約15秒、認証GET404は旧版と区別不能、直後の復元smokeも一時404。デプロイの伝播/準備確認不足が有力原因だが前回POSTのHTTP status未記録のため断定しない。前回の送信試行/成功時刻はnull、4受付（2件uncertain、2件submitted）は保持。
+- b6f287fで認証済みの新版固有readiness（GET、読取専用、DB4件/未解決2件/未試行/メールbinding存在）を2回連続確認し、専用JSONマーカーとOriginが一致したPOSTだけを許可。従来の試行マーカーは保全。別試験マーカーを排他的に生成し自動再送なし。監視/QA関連16/16合格、dry-run合格。一時版90cb64b7-4c91-4c4a-8ac2-7c7c87fcd098へ反映・実bindings照合後、Pythonクライアントの既存構文ミスで送信前に停止。旧版復元とsmoke成功、v2試行マーカーなし、D1未試行を確認。8aca67cで修正、AST構文検査合格。
+- 既に検証済みの同じ一時版を100%再有効化。readiness HTTP200×2、新規POST1回、HTTP200/JSON/status=sent/total=2。D1 last_attempt_at=last_success_at=1796906274339、fingerprintあり。Gmailで21:37:54 JST（12:37:54 UTC）に実警告メール受信（ID 1a25ff5eb743bd5a、件名 [Contact monitor] Delivery review required）。要確認受付2、管理者通知/自動返信の送信結果不明2/2、他カテゴリ0、個人情報なし、自動再送なしの文言を確認。実Cloudflare Email Service binding・監視本体・D1・受信の全経路合格。HTTPから監視本体を起動した隔離試験であり、本番Cron実発火/本番ホストでの受信確認とは区別。
+- 一時版を元のQA版1d7226e3-a332-4997-a813-58ba842bf53eへ復元し、認証・フォーム200/config200・preview404・noindex/no-storeのsmoke合格。QA受付4件/uncertain2件不変、候補受付2件・未解決0、本番受付0、本番版4839e7b4不変。問い合わせ再送なし、本番・DNS・旧サービス変更なし。
+- 残る切替条件: 保存期間決定、DNSの直前バックアップと切り戻し手順、PC完全停止時の別端末確認、切替承認、本番ホストの実Turnstile・配送・Cron/GA4/SEO動作確認。旧サービス棚卸しと解約は別工程。ready_to_switch=false。
