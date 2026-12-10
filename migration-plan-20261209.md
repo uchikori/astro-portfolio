@@ -45,8 +45,8 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 | 2. Local復元 | 完了 | All-in-One WP Migration成功表示、PHP 8.4.28、MySQL 8.4.0、記事39・実績12のID一致、アイキャッチ51/51 HTTP 200、71テーブル、メディア登録1007件 |
 | 3. Astro隔離・保全 | 完了 | master維持、専用worktree・復元ポイント・環境変数等9ファイルの照合済みバックアップ |
 | 4. Local接続 | ビルド成功・画面QA待ち | Local GraphQLから記事39・実績12を全生成。静的ビルド終了0、画像9002/9002、サイトマップ77 URL。本番とID/URL一致（preview除外）。ローカル下書きプレビュー認証と現行表示の比較は未完 |
-| 5. 依存解消・静的化 | 監査実施・修正待ち | 画像/動画/HTML/SEO/検索/GA4、旧ホストとLocalへの実行時依存ゼロ、配信容量・ファイル数適合 |
-| 6. 問い合わせ移植 | 未着手 | CF7実設定・Flamingo保存要件を確認し、通知・返信・検証・スパム対策・エラー処理を同等に実装。秘密はWorker側のみ |
+| 5. 依存解消・静的化 | メディア・URL変換実装済み、画面/配信QA待ち | 70種類の生メディアと内部リンク・OGP・JSON-LDを変換。旧CMS参照0、Local参照はCF7の1箇所のみ。25MiB超ファイル0、ZIP再構成のローカルテスト成功。検索/GA4/Cloudflare実行時QAは残存 |
+| 6. 問い合わせ移植 | 実設定調査開始 | CF7 ID 5の実設定、Mail/Mail(2)有効、Flamingo有効を確認。入力検証・スパム対策・保存要件・メール配送/再試行を設計し実装する。秘密はWorker側のみ |
 | 7. クラウド試験公開 | 未着手 | Cloudflare候補環境でアクセス制限/noindex。必要な場合のみVercel Preview。現行本番への影響なし |
 | 8. 自動公開と総合QA | 未着手 | 記事更新→ローカルビルド→検証→公開をコマンド化。PC停止中の全機能テスト、秘密/URL/画像/SEO確認、失敗時は公開停止 |
 | 9. 本番切替 | 未承認 | 差分レビュー、明示承認後のmaster統合・本番配信・DNS切替、切り戻し試験 |
@@ -79,3 +79,19 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 - 2026-12-10: `volta run --node 22.22.2 npm run build:local` が終了コード0（3分01秒）。画像9002/9002、79 HTML（404とプレビューの無害なスタブを含む）、サイトマップ生成成功。公開記事39・制作実績12のIDは本番・Local・生成ファイルで一致。公開サイトマップ78 URLに対して候補77 URL、差分は意図した `/preview/` の除外のみ。プレビューとAPIの静的スタブは `Not found` の9バイト、公開環境で実際に404を返す設定は未実装。
 - 2026-12-10: `python scripts/audit-static-cms.py dist --report ../local-cms-static-audit.json` で再監査。9313ファイル、980,865,154 bytes、生成アセット9000 URLの欠落ゼロ、旧CMSホスト0、Localホスト86箇所/52ファイル（78種類のURL）。内訳は生メディア70種類（PNG41/JPG24/MP4 4/ZIP1）、内部記事リンク6、priceリンク1、CF7 API1。生メディア70件すべてLocalに存在、合計76,210,244 bytes。全内部リンク先の生成ページあり。25MiB超の現行配信物3動画に加え、生メディアのZIP（27,732,558 bytes）も移行時に上限対応が必要。監査不合格は依存・容量の既知問題による。次はローカル表示比較、参照されるメディアのみの安全な同期、OGP/JSON-LD・内部リンク正規化、動画とZIPの配信方式決定、CF7移植。現段階のdistは公開禁止。
 - 2026-12-10: 保全manifestの9/9ファイルを再照合。元のmasterはc8a5f56のまま、保全対象との差はユーザー承認済みの本計画書の更新のみ。試験ビルドログ `backups/local-cms-static-build-20261210.log` と監査JSONはGit除外領域。Vercel・Cloudflareへのデプロイ、GitHubへのpush、DNS変更なし。
+
+### 2026-12-10: 公開用メディア同期・URL変換
+
+- `scripts/prepare-static-cms.py` を `npm run build:local` の後処理に接続。出力HTMLの該当属性・JSON-LDを対象に、参照があるCMSメディアのみLocalのuploadsから取り込み、公開用 `/cms-media/` に変換する。OGP/JSON-LDは公開ドメインの絶対URL、本文は同一オリジンの相対URL。内部記事・priceへのリンクは生成済みページを確認して正規化し、クエリ/フラグメントを保持する。未参照のuploadsは取り込まない。ソースの画像・動画・バックアップは変更しない。Local以外の通常ビルドも維持。
+- 25MiB超の未参照動画3件は公開用distからのみ除外。代替動画が存在し、生成済みHTML/JS/CSS等に旧動画参照がないことを確認してから除外する。79 HTMLのうちプレビューの無害なスタブも除外し、公開候補は78 HTML。
+- 大容量の公開Figma用ZIP（27,732,558 bytes）は中身を変更せず16MiB以下の2チャンクへ分割。SHA-256をキーとする静的部品と `.astro/cms-downloads.json` を生成。後者は配信ディレクトリ外・Git除外。 `worker/downloads.mjs` は manifest にあるルートだけを対象に元ZIPのGET/HEAD/単一Range応答を再構成する。Nodeの模擬ASSETS bindingで実ファイルの全バイトSHA-256一致、境界をまたぐRange、416、405を検証済み。実際のCloudflare Workerへの組み込み、ルーティング設定、実ダウンロードは未実施。Cloudflareの静的ファイル個別25MiB制限とASSETS binding/ストリーミングを利用する構成で、R2契約は不要な候補とする。
+- 自動処理を含む完全再ビルドは終了0（Astro 2分47秒）。9002画像処理、51ページのURL変換、生メディア70種類、内部リンク6種類、ZIP分割1件。再監査: 9379ファイル・78 HTML・901,659,767 bytes、生成アセット9000種類欠落0、CMSメディア70種類欠落0、通常コピー69/69 SHA-256一致、ZIPも元ファイルと一致、25MiB超0、旧CMS参照0、Local参照はcontact/index.htmlのCF7 API 1件のみ。記事39・実績12、サイトマップ77 URL。監査は残存依存のため期待通り終了1。報告 `backups/local-cms-media-audit.json`、ビルドログ `backups/local-cms-media-build-20261210.log`。
+- Pythonの変換試験4件合格（日本語ファイル名、OGP/JSON-LD、srcset、外部URL維持、未参照ファイル除外、欠落・パス逸脱・旧動画参照時の停止）。Node ZIPテスト合格。公開環境での動作、画面比較、下書きプレビュー、検索・GA4検証は残る。現状のdistは未公開。
+- 参考公式資料: https://developers.cloudflare.com/workers/static-assets/binding/ 、https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/ 、https://developers.cloudflare.com/workers/platform/limits/
+
+### 2026-12-10: Contact Form 7の実設定（読み取り調査）
+
+- LocalのCF7 6.2.6、フォームID 5「お問い合わせ」。必須は名前・カナ・メール・種別4択・本文・同意、会社名は任意。WP側フォームに任意のfile01（2MB、jpg/jpeg/png/gif/pdf）があるが、現行AstroのUIに添付欄はなくMail/Mail(2)のattachmentsも空。現行公開UIにない機能を独断で追加しない。
+- Mail: 件名「フォームからお問い合わせがありました。」、管理者通知先 info@uchiwa-design.net、Reply-Toは問い合わせ元、プレーンテキスト。Mail(2)は有効、件名「お問い合わせありがとうございます」、宛先は問い合わせ元、Reply-ToはWP管理者メール、入力内容の控えと営業時間・署名を含むプレーンテキスト。移行後の送信元はSMTP2GOで認証済みの独自ドメインに統一し、Reply-Toを設定として管理する。実際の配送先や署名の変更は確認後。元設定はLocal DBに残っている。メール送信は未実施。
+- 有効テーマmyportfolioにはカナのサーバー側検証フック（全角カタカナ）あり。CF7 Extras 0.10.0、Flamingo 2.6.4有効、Flamingo受信履歴4件。履歴本文・個人情報は取得/コミットしていない。CF7追加設定は空。スパム対策の有効状態、Extrasの有効機能、保存・再試行方式はさらに確認する。添付ファイルのUI追加、個人情報保存の新規クラウド移行、本番メール送信は未実施。
+- 次工程: 既存表示の比較と、CF7実設定を基準にしたWorker/Turnstile/SMTP2GOの互換実装、Flamingo相当の保存と重複防止の設計。最後に候補環境で実配信とZIPダウンロードを検証し、Local停止時の公開動作を確認する。
