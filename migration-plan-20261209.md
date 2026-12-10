@@ -47,7 +47,7 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 | 4. Local接続 | ビルド成功・画面QA待ち | Local GraphQLから記事39・実績12を全生成。静的ビルド終了0、画像9002/9002、サイトマップ77 URL。本番とID/URL一致（preview除外）。ローカル下書きプレビュー認証と現行表示の比較は未完 |
 | 5. 依存解消・静的化 | 静的配信物監査合格、画面/配信QA待ち | 70種類の生メディア・SEO用URLを変換、旧CMS/Local参照とも0、25MiB超0、画像欠落0。ZIP再構成テスト成功。検索/GA4/Cloudflare実行時QAは残存 |
 | 6. 問い合わせ移植 | 基本実装と模擬試験完了、実環境QA待ち | CF7の入力項目/通知・自動返信を移植、TurnstileとD1の連携、二重送信防止。模擬試験7件合格。実配送、履歴管理・配送失敗時の運用、保存期間は本番前に確定 |
-| 7. クラウド試験公開 | 準備完了・アカウントサブドメイン登録待ち | OAuth認証、専用D1初期化、全パス認証/noindex、dry-run成功。workers.dev未登録のため実配信未実施 |
+| 7. クラウド試験公開 | 保護付き試験公開成功・フォーム実環境待ち | OAuth認証、専用D1初期化、workers.dev登録、実デプロイ成功。77/77 URL、認証拒否、noindex、ZIP実配信を確認。メールは無効 |
 | 8. 自動公開と総合QA | 未着手 | 記事更新→ローカルビルド→検証→公開をコマンド化。PC停止中の全機能テスト、秘密/URL/画像/SEO確認、失敗時は公開停止 |
 | 9. 本番切替 | 未承認 | 差分レビュー、明示承認後のmaster統合・本番配信・DNS切替、切り戻し試験 |
 | 10. ロリポップ解約 | 未承認 | 全サービス・サブドメイン・メール棚卸し、受信実測、旧環境停止試験、別媒体保全と安定運用確認後に明示承認 |
@@ -114,3 +114,5 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 - scripts/browser-qa.mjsでPC/スマホ各6ページを現行本番と比較（本番分析通信を遮断、送信なし）。12/12 HTTP 200、title/H1/フォーム項目一致、候補側JS例外・横溢れなし。ローディング途中の比較と人気記事差、未設定フォーム503があるため全画面一致の合格判定は保留。24枚のスクリーンショットと報告はbackups/local-cms-browser-qa。独立Playwrightツールを利用し元node_modulesの更新なし。
 - ユーザーのOAuth承認後whoami成功。専用D1 uchiwa-contact-candidateをAPACに新規作成し0001 migration適用成功。既存Flamingoの履歴は転送なし。検証用Worker candidate.mjsは全パスでBasic認証を強制し、noindex/noarchive・private no-storeを付与。未認証・不正認証・設定欠落を拒否する単体試験合格。候補専用config/認証情報はGit除外、メール送信無効、preview URL無効、独自ドメイン割当なし。
 - Wrangler deploy --dry-run終了0。実デプロイを試みたが、アカウントのworkers.devサブドメイン未登録で停止。deployments listでWorkerがまだ存在しないことを確認。サブドメインをユーザーが登録した後に再試行する。検証用の全パスWorker実行は無料枠のリクエスト数に計上されるため、最終本番では静的配信優先に戻す。Cloudflare有料契約・DNS・Vercel本番・GitHub・masterの変更なし。
+- ユーザーがuchiwa-design.workers.devを登録。2026-12-10、保護付き候補Workerを実デプロイし終了0。URL https://uchiwa-contact-candidate.uchiwa-design.workers.dev 、version f4ace329-e0bd-4c1a-a0dd-9cccdaa69df8。アセット7113件転送・2266件既存と報告。メール無効、全パスWorker優先、独自ドメイン割当なし。認証情報は移行worktreeのGit除外済み .astro/candidate-auth.json に保持。
+- scripts/candidate-smoke.pyの実環境試験終了0：未認証・誤認証で代表ページ/静的アセット/メディア/サイトマップ/API/ZIPの401拒否、認証後77/77ページHTTP 200、noindex/no-store、preview/API等404、問い合わせconfig503、ZIPの完全SHA-256・HEAD・Range206、代表CSS/メディアのハッシュ一致。報告backups/local-cms-candidate-smoke.json。次は実Turnstile、SMTP2GO、メール送信と履歴運用、表示・検索・GA4の総合QA。既存本番/DNS/master変更なし。
