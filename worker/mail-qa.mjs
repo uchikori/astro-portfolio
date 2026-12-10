@@ -24,6 +24,6 @@ export default {
         "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow, noarchive"
       }});
     }
-    return candidate.fetch(request, {...env, CONTACT_TEST_ONLY:"1", CONTACT_MONITOR_ENABLED:"0"});
+    return candidate.fetch(request, {...env, CONTACT_TEST_ONLY:"1", CONTACT_MONITOR_ENABLED:"0", CONTACT_DIAGNOSTICS_ENABLED:"1"});
   }
 };

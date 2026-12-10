@@ -204,3 +204,12 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 - サポートチケット #424682 に08:43:01 UTC（17:43:01 JST）返信あり。request_IDと接続元IPを求めている。過去の直接試験のrequest_IDは未取得、今回もuncertain時にHTTP status/error/request_IDを保存しない実装のため遡及取得不可。Cloudflare実Workerの送信元IPも未確認。推測で提出しない。追加照会は同じチケットへ、送信は別途判断。
 - 実公開ブラウザ経由でも本番キーを用いた配送の成功は確認できなかった。今回のSMTP2GO応答がHTTP400だったかも不明であり、前回の400と同一原因とは断定しない。既存候補キーの午前の成功とは区別する。候補D1受付1・未解決0、本番D1受付0・未解決0、元master/origin/master c8a5f56。新規メール送信・クラウド設定・DNS・本番切替なし。
 - 次の工程はサポートへの今回の追加結果の共有と、必要なら秘密・本文・宛先を記録しない診断強化の隔離試験（既存受付を再送しない、別の実送信は承認後）。専用QAは1受付/UTC日の制限と既存期限を維持。本番フォーム/監視は無効、secret未登録、ready_to_switch=false。QAの削除・延長・本番公開は行わない。
+
+### 2026-12-10: 成功候補と本番キーQAの差分調査
+
+- ユーザーは通知・自動返信とも未受信、2回目のフォーム操作で日次受付制限表示と緑色受付表示が同時に出たと報告。追加報告は既存サポート #424682 へ返信送信済み（Gmail sent ID 1a25f32079d7ee80）。その後、ユーザー指示によりサポート回答待ちより実環境差分の特定を優先。
+- candidate/QAのprivate configはメールFrom/To/Reply-To/TEST_EMAIL/有効化・asset routing・認証hashが一致。DB、Worker/hostname、Turnstile、監視、日次上限、期限が異なる。git 1a70540..0971d15では共有送信処理・テンプレート・フォームの差分なし、QA専用entryのみ追加。D1の非PII集計では両方固定返信先、会社名空、氏名/カナ長一致、本文長のみ10対7文字（30対21バイト）。同一の入力本文だったとは断定しない。
+- SMTP2GO管理画面を読取比較。両キーとも選択済み権限 /email/send のみ、status Allowed、既定rate limit Unlimited。キー自体の値は出力/取得しない。UIの設定差は未発見。以前の作成画面の生成値と正式登録応答値の不一致、実Workerの秘密の一致未証明、provider応答未保存が残る。401/403/400/transport等の実結果なしに鍵不良と断定しない。Cloudflare履歴tracesの追加確認は所有ブラウザタブ終了により未実施。
+- 新規 contact-diagnostics.mjs と0004 migrationをローカル実装。専用QA entryのみ診断を強制有効にし、receiptごと・メール片側ごとにHTTP status、固定allowlist error code、UUID形式request_id、限定field名、response/invalid_json/transport/timeoutを私的D1へ記録。生の本文・応答・secret・宛先・例外メッセージは保存しない。未知コードOTHER、非UUID識別子非保存。診断テーブル障害でも既存受付結果を保持、再送しない。クラウドDB migration・デプロイは未実施。
+- contact.astroのhidden CSS競合、acceptedの表示と再送防止を修正。成功後はフォームを非表示、エラーを消去し、202は配送確認中のメッセージのみ表示、Turnstile reset/errorで成功表示を上書きしない。429は成功枠を隠す。Node回帰25/25、build:local終了0（最後の小修正前にbuild開始したため最新成果物とは扱わない）、生成済みHTML/CSSに最新source scriptを組み合わせた完全通信遮断のブラウザQA 200/202/429の3/3合格。次回fresh build後にcompiled版のQAを実行必須。候補一括公開にもUI回帰検査追加。
+- 次の切り分け: 最新成果物の再build、同じ専用QAのみ0004適用・診断有効版のデプロイ。既存の1受付/UTC日と期限を保持し、追加実送信の前に条件を確認。まず現在のキーと新診断で具体的なprovider応答取得。その後必要なら同一QA構成・同じ固定テスト内容でキー登録のみ変更し比較。既存候補キーを本番に流用しない。現時点で原因未確定、本番切替不可、既存クラウド設定・DNS・masterを変更しない。

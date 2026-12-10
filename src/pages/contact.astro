@@ -175,7 +175,7 @@ const cf7Endpoint = workerContact ? "/api/contact" : `${wpBaseUrl}/wp-json/conta
             </div>
           </form>
 
-          <div id="submit-success" class="bl_contactForm_success" hidden>
+          <div id="submit-success" class="bl_contactForm_success" role="status" aria-live="polite" hidden>
             <div class="bl_contactForm_success_inner">
               <p class="bl_contactForm_success_text">
                 お問い合わせ内容を受け付けました。確認のうえ、担当者よりご連絡差し上げます。
@@ -197,6 +197,10 @@ const cf7Endpoint = workerContact ? "/api/contact" : `${wpBaseUrl}/wp-json/conta
 <style lang="scss">
   @use "../styles/utility" as *;
   @use "../styles/global" as *;
+
+  #contact-form[hidden], #submit-success[hidden] {
+    display: none !important;
+  }
 
   .bl_contactForm_success {
     margin-top: to-rem(32px);
@@ -247,9 +251,11 @@ const cf7Endpoint = workerContact ? "/api/contact" : `${wpBaseUrl}/wp-json/conta
   const form = document.getElementById("contact-form");
   const result = document.getElementById("submit-result");
   const successMessage = document.getElementById("submit-success");
+  const successText = successMessage?.querySelector(".bl_contactForm_success_text");
   const submitButton = document.getElementById("submit-button");
   const privacyCheckbox = document.getElementById("your-accept");
   let submitting = false;
+  let completed = false;
   let token = "";
   let widgetId;
   let receiptId = "";
@@ -372,11 +378,16 @@ const cf7Endpoint = workerContact ? "/api/contact" : `${wpBaseUrl}/wp-json/conta
   }
 
   const showFormState = () => {
+    completed = false;
     form?.removeAttribute("hidden");
     successMessage?.setAttribute("hidden", "");
+    result.textContent = "";
   };
 
-  const showSuccessState = () => {
+  const showSuccessState = (message) => {
+    completed = true;
+    result.textContent = "";
+    if (message && successText) successText.textContent = message;
     form?.setAttribute("hidden", "");
     successMessage?.removeAttribute("hidden");
   };
@@ -385,7 +396,7 @@ const cf7Endpoint = workerContact ? "/api/contact" : `${wpBaseUrl}/wp-json/conta
     const allValid =
       requiredFields.every((field) => validateField(field)) &&
       !!privacyCheckbox?.checked;
-    submitButton?.toggleAttribute("disabled", !allValid || submitting || (workerContact && !token));
+    submitButton?.toggleAttribute("disabled", completed || !allValid || submitting || (workerContact && !token));
 
     if (privacyCheckbox && touchedFields.has(privacyCheckbox)) {
       privacyErrorElement.textContent = privacyCheckbox.checked
@@ -425,7 +436,7 @@ const cf7Endpoint = workerContact ? "/api/contact" : `${wpBaseUrl}/wp-json/conta
           sitekey, action:"contact", appearance:"interaction-only",
           callback: value => { token = value; updateSubmitState(); },
           "expired-callback": () => { token = ""; updateSubmitState(); },
-          "error-callback": () => { token = ""; result.textContent = "認証に失敗しました。再読み込みしてお試しください。"; updateSubmitState(); },
+          "error-callback": () => { token = ""; if (!completed && !result.textContent) result.textContent = "認証に失敗しました。再読み込みしてお試しください。"; updateSubmitState(); },
         });
       } catch {
         result.textContent = "現在お問い合わせフォームをご利用いただけません。時間をおいてお試しください。";
@@ -435,7 +446,9 @@ const cf7Endpoint = workerContact ? "/api/contact" : `${wpBaseUrl}/wp-json/conta
 
   form?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (submitting || (workerContact && !token)) return;
+    if (completed || submitting || (workerContact && !token)) return;
+
+    showFormState();
 
     markAllFieldsTouched();
     const isFormValid =
@@ -483,8 +496,7 @@ const cf7Endpoint = workerContact ? "/api/contact" : `${wpBaseUrl}/wp-json/conta
       if (data.status === "mail_sent" || (workerContact && data.status === "accepted")) {
         form.reset();
         touchedFields.clear();
-        showSuccessState();
-        if (workerContact && data.status === "accepted") result.textContent = data.message;
+        showSuccessState(workerContact && data.status === "accepted" ? data.message : undefined);
         receiptId = "";
         receiptPayload = "";
         updateSubmitState();
@@ -512,7 +524,7 @@ const cf7Endpoint = workerContact ? "/api/contact" : `${wpBaseUrl}/wp-json/conta
       submitting = false;
       if (workerContact) {
         token = "";
-        if (widgetId !== undefined) window.turnstile?.reset(widgetId);
+        if (!completed && widgetId !== undefined) window.turnstile?.reset(widgetId);
       }
       updateSubmitState();
     }

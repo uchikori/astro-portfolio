@@ -9,6 +9,7 @@ const base={"your-name":"テスト太郎","your-kana":"テストタロウ","your
 function fixture(options={}) {
   const sqlite=new DatabaseSync(":memory:");
   sqlite.exec(readFileSync(new URL("../worker/migrations/0001_contact.sql",import.meta.url),"utf8"));
+  sqlite.exec(readFileSync(new URL("../worker/migrations/0004_contact_diagnostics.sql",import.meta.url),"utf8"));
   const db={prepare(sql){return {bind(...args){return {
     async first(){return sqlite.prepare(sql).get(...args)??null;},
     async run(){return {meta:{changes:Number(sqlite.prepare(sql).run(...args).changes)}};}
@@ -24,6 +25,7 @@ function fixture(options={}) {
     assert.equal(url,"https://api.smtp2go.com/v3/email/send");
     assert.equal(init.headers["X-Smtp2go-Api-Key"],"fake-api");
     mails.push(body);
+    if(options.providerResponse) return options.providerResponse(mails.length);
     if(options.timeoutAt===mails.length) throw new Error("network");
     if(options.failAt===mails.length) return Response.json({data:{succeeded:0,failed:1}});
     return Response.json({data:{succeeded:1,failed:0,email_id:"fake-"+mails.length}});
@@ -116,4 +118,41 @@ test("candidate rejects all but configured test recipient, missing allowlist fai
   const g=fixture({env:{CONTACT_TEST_ONLY:"1"}});
   assert.equal((await g.call(g.payload())).status,503);
   assert.equal(g.mails.length,0);
+});
+test("private diagnostics distinguish HTTP rejection from non-JSON and retain no payload",async()=>{
+  const requestId="22e5acba-43bf-11e6-ae42-408d5cce2644";
+  const f=fixture({env:{CONTACT_DIAGNOSTICS_ENABLED:"1"},providerResponse:i=>i===1
+    ? Response.json({request_id:requestId,data:{error_code:"E_ApiResponseCodes.ENDPOINT_PERMISSION_DENIED",error:"private@example.invalid",field_validation_errors:{fieldname:"sender",message:"SECRET"}}},{status:400})
+    : new Response("private response",{status:502})});
+  const data=f.payload();
+  const res=await f.call(data);
+  assert.equal(res.status,202);
+  assert.equal((await res.json()).status,"accepted");
+  const rows=f.sqlite.prepare("SELECT kind,phase,http_status,error_code,request_id,field_name FROM contact_delivery_diagnostics ORDER BY kind").all().map(r=>({...r}));
+  assert.deepEqual(rows,[
+    {kind:"admin",phase:"response",http_status:400,error_code:"ENDPOINT_PERMISSION_DENIED",request_id:requestId,field_name:"sender"},
+    {kind:"reply",phase:"invalid_json",http_status:502,error_code:null,request_id:null,field_name:null}
+  ]);
+  assert.equal((await f.call(data)).status,202);
+  assert.equal(f.mails.length,2);
+  assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM contact_delivery_diagnostics").get().n,2);
+});
+test("unknown fields and error codes cannot leak private values; diagnostics opt-in",async()=>{
+  const response=()=>Response.json({request_id:"SECRET",error_code:"SECRET",field_validation_errors:{fieldname:"private@example.invalid"}},{status:401});
+  const f=fixture({env:{CONTACT_DIAGNOSTICS_ENABLED:"1"},providerResponse:response});
+  assert.equal((await f.call(f.payload())).status,202);
+  const rows=f.sqlite.prepare("SELECT error_code,request_id,field_name,http_status FROM contact_delivery_diagnostics").all();
+  assert.equal(rows.length,2);
+  assert.ok(rows.every(r=>r.error_code==="OTHER"&&r.request_id===null&&r.field_name===null&&r.http_status===401));
+  const g=fixture({providerResponse:response});
+  assert.equal((await g.call(g.payload())).status,202);
+  assert.equal(g.sqlite.prepare("SELECT COUNT(*) AS n FROM contact_delivery_diagnostics").get().n,0);
+});
+test("diagnostics storage failure preserves receipt and no duplicate sends",async()=>{
+  const f=fixture({env:{CONTACT_DIAGNOSTICS_ENABLED:"1"}});
+  f.sqlite.exec("DROP TABLE contact_delivery_diagnostics");
+  const data=f.payload();
+  assert.equal((await f.call(data)).status,200);
+  assert.equal((await f.call(data)).status,200);
+  assert.equal(f.mails.length,2);
 });

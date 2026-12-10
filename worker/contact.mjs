@@ -1,3 +1,4 @@
+import { deliveryDiagnostic } from "./contact-diagnostics.mjs";
 const MENU = new Set(["公開中の実績について（削除依頼等）","非公開の実績について","お仕事依頼のご相談","その他ご質問等"]);
 const CONSENT = "プライバシーポリシーに同意する";
 const MAX_BODY = 65536;
@@ -78,19 +79,25 @@ async function verify(input, env, fetcher) {
   return result.success === true && result.action === "contact" && result.hostname === env.CONTACT_HOSTNAME;
 }
 async function deliver(mail, env, fetcher) {
+  let response;
   try {
-    const response = await fetcher("https://api.smtp2go.com/v3/email/send",{
+    response = await fetcher("https://api.smtp2go.com/v3/email/send",{
       method:"POST",headers:{"Content-Type":"application/json","X-Smtp2go-Api-Key":env.SMTP2GO_API_KEY},
       body:JSON.stringify(mail),signal:AbortSignal.timeout(10000)
     });
-    const result = await response.json();
-    if (response.ok && result.data?.succeeded === 1 && result.data?.failed === 0) {
+    let result;
+    try { result = await response.json(); }
+    catch { return ["uncertain","",deliveryDiagnostic(response,null,"invalid_json")]; }
+    const diagnostic = deliveryDiagnostic(response,result,"response");
+    if (response.ok && result?.data?.succeeded === 1 && result.data?.failed === 0) {
       const provider = result.data.email_id || result.data.schedule_id || result.request_id || "";
-      return ["submitted",String(provider).slice(0,200)];
+      return ["submitted",String(provider).slice(0,200),diagnostic];
     }
-    if (result.data?.succeeded === 0 && result.data?.failed === 1) return ["failed",""];
-    return ["uncertain",""];
-  } catch { return ["uncertain",""]; }
+    if (result?.data?.succeeded === 0 && result.data?.failed === 1) return ["failed","",diagnostic];
+    return ["uncertain","",diagnostic];
+  } catch (error) {
+    return ["uncertain","",deliveryDiagnostic(response,null,error?.name === "TimeoutError" || error?.name === "AbortError" ? "timeout" : "transport")];
+  }
 }
 export async function handleContact(request, env, fetcher=fetch) {
   const url = new URL(request.url);
@@ -132,8 +139,17 @@ export async function handleContact(request, env, fetcher=fetch) {
       // Never automatically retry an ambiguous external send. A crash leaves 'sending' for operator review.
       const claim=await db.prepare("UPDATE contact_receipts SET "+kind+"_state='sending' WHERE id=? AND "+kind+"_state='pending'").bind(id).run();
       if (claim.meta.changes !== 1) continue;
-      const [state,provider]=await deliver(mails[i],env,fetcher);
+      const [state,provider,diagnostic]=await deliver(mails[i],env,fetcher);
       await db.prepare("UPDATE contact_receipts SET "+kind+"_state=?, "+kind+"_provider=? WHERE id=? AND "+kind+"_state='sending'").bind(state,provider,id).run();
+      if (env.CONTACT_DIAGNOSTICS_ENABLED === "1") {
+        try {
+          await db.prepare("INSERT OR IGNORE INTO contact_delivery_diagnostics (receipt_id,kind,recorded_at,phase,http_status,error_code,request_id,field_name) VALUES (?,?,?,?,?,?,?,?)").bind(id,kind,new Date().toISOString(),diagnostic.phase,diagnostic.httpStatus,diagnostic.errorCode,diagnostic.requestId,diagnostic.field).run();
+        } catch {
+          // Diagnostics must not turn an accepted receipt into a retryable error.
+          // Never log raw database or provider errors.
+          console.warn("Contact diagnostic persistence unavailable");
+        }
+      }
     }
     const row=await db.prepare("SELECT payload_hash, admin_state, reply_state FROM contact_receipts WHERE id=?").bind(id).first();
     return receipt(row,id);

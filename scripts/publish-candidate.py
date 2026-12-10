@@ -104,6 +104,7 @@ def main():
     run("prepare-tests",[py,"-B","scripts/test-prepare-static-cms.py"],directory)
     run("download-tests",[*node,"npm","run","test:downloads"],directory)
     run("contact-tests",[*node,"npm","run","test:contact"],directory)
+    run("contact-ui-tests",[*node,"node","scripts/test-contact-ui.mjs"],directory)
     run("preview-tests",[*node,"npm","run","test:local-preview"],directory)
     run("routing-tests",[*node,"npm","run","test:site-routing"],directory)
     run("ranking-tests",[*node,"npm","run","test:analytics-ranking"],directory)
