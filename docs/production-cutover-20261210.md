@@ -6,7 +6,7 @@
 
 - 2026-12-10夜、Cloudflare公式BIND exportを private ops の dns-rollback-20261210-2143.txt に保全。SHA-256 6ffbdffe58c8c68ac811c5d2e38e07b65c04a62b1192843c15291e5cd6875414。前回との差はSOAのみ。22非コメント行（SOA含む）、プロキシタグ9行。実切替直前にも再取得し差分確認する。
 - www は DNS-only の既存Vercel CNAME。旧CNAMEの名前・値・TTL・proxyは個別に復元できるよう保全。全ゾーン一括importによる復旧は禁止（他レコードを変更しない）。
-- 本番Worker 4839e7b4-9ebb-47db-b4ac-eb245f413463 は非公開/フォーム無効/監視無効。既存secret名2つ・本番D1受付0を確認済み。旧Vercelプロジェクト・旧CMS・旧CF7は削除しない。実切替直前に現在のバージョン・全bindings・ドメイン・Cron・DNS・TLSを再確認する。
+- 本番Worker 28ac749e-f214-45a0-a49a-f590caa1775e は保存方針反映済み、非公開構成/フォーム無効/監視無効。既存secret名2つ・本番D1受付0、workers.dev HTTP404、現行www HTTP200（旧Vercel）を確認済み。旧Vercelプロジェクト・旧CMS・旧CF7は削除しない。実切替直前に現在のバージョン・全bindings・ドメイン・Cron・DNS・TLSを再確認する。
 
 ## 切替前ゲート
 
