@@ -1,6 +1,7 @@
 // ----------------------------------
 // 記事のプレビューデータを取得するAPI
 // ----------------------------------
+import { readLocalPreview, privateHeaders } from "../../lib/local-preview.mjs";
 
 // サーバーサイドレンダリングを指定
 export const prerender = false;
@@ -9,6 +10,10 @@ export const prerender = false;
 export const GET = async ({ request, url }) => {
   if (import.meta.env.WP_CMS_STATIC === "1") {
     return new Response("Not found", { status: 404, headers: { "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
+  }
+  if (import.meta.env.WP_CMS_LOCAL === "1") {
+    const result = await readLocalPreview(url);
+    return Response.json(result.data ?? { error: "Local preview unavailable" }, { status: result.status, headers: privateHeaders });
   }
   //1. クエリパラメータから記事IDを取得
   const id = url.searchParams.get("id");

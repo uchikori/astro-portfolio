@@ -69,6 +69,8 @@ def inspect(ids):
         counts[prefix] = len(expected)
     if any("/preview" in x for x in paths) or (DIST/"preview/index.html").is_file() or (DIST/"api/preview-data").is_file():
         raise RuntimeError("Preview must never be published")
+    if any(p.is_file() for folder in [DIST/"preview", DIST/"api"] for p in folder.rglob("*")):
+        raise RuntimeError("Unexpected server route file in public dist")
     secrets = []
     for env_file in [ROOT/".env", ROOT/".env.local", ROOT/".env.production", ROOT/".env.production.local"]:
         if not env_file.is_file():
@@ -93,6 +95,8 @@ def inspect(ids):
             raise RuntimeError("Private or backup file in dist")
         if p.suffix.lower() in text_types:
             data = p.read_bytes()
+            if b"uchiwa_local_preview_read" in data or b"uchiwa_preview_snapshot" in data:
+                raise RuntimeError("Local preview implementation in public assets")
             if any(secret in data for secret in secrets):
                 raise RuntimeError("Sensitive configured value in output")
             if p.suffix.lower() == ".html":

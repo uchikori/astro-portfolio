@@ -47,7 +47,7 @@ def check_page(path):
 
 with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
     report["pages_http_200"] = len(list(pool.map(check_page, paths)))
-for path, expected in [("/preview/", 404), ("/api/preview-data", 404), ("/not-a-real-page-qa/", 404), ("/api/contact/config", 503 if args.contact_disabled else 200)]:
+for path, expected in [("/preview/", 404), ("/api/preview-data", 404), ("/api/preview-data/", 404), ("/not-a-real-page-qa/", 404), ("/api/contact/config", 503 if args.contact_disabled else 200)]:
     with requests.get(BASE + path, auth=auth, timeout=20, allow_redirects=False) as r:
         check_response(r, expected)
         if path == "/api/contact/config" and expected == 200:

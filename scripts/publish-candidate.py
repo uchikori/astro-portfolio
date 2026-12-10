@@ -93,6 +93,7 @@ def main():
     run("prepare-tests",[py,"-B","scripts/test-prepare-static-cms.py"],directory)
     run("download-tests",[*node,"npm","run","test:downloads"],directory)
     run("contact-tests",[*node,"npm","run","test:contact"],directory)
+    run("preview-tests",[*node,"npm","run","test:local-preview"],directory)
     run("ops-tests",[py,"-B","scripts/test-contact-ops.py"],directory)
     guard()
     run("dry-run",[*wr,"deploy","--config","worker/wrangler.candidate.jsonc","--dry-run","--outdir",str(directory/"bundle")],directory)

@@ -102,6 +102,7 @@ export default defineConfig({
     },
     server: {
       host: localCms ? "127.0.0.1" : true,
+      ...(localCms ? { strictPort: true } : {}),
     },
   },
 });
