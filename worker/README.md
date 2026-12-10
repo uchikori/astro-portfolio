@@ -74,9 +74,9 @@ python -B scripts/publish-candidate.py --deploy
 
 `contact-monitor.mjs` を候補・本番entryのscheduled handlerに接続。設定がない場合は何もしない。15分ごとのCronでD1を調べ、15分以上のpending/sending、failed/uncertain、submittedの識別子欠落を検出する。CloudflareのEmail Serviceから検証済み管理者アドレスへ集計件数だけを通知し、問い合わせ本文・メールアドレス・受付IDを含めない。SMTP2GOの障害から独立した通知経路。顧客へのメール再送は行わない。
 
-有効化前に専用DBへ0002 migrationを適用し、Email Routingが有効な送信元ドメインと認証済み受信先を確認する。`send_email` binding名はCONTACT_MONITOR_EMAIL、destination_addressとallowed_sender_addressesで制限。CONTACT_MONITOR_ENABLED=1、CONTACT_MONITOR_FROM/TO、triggers.crons=["*/15 * * * *"]を設定する。無料プランで検証済み受信先宛の送信が可能（2026-11-24公式変更）。候補・本番それぞれの固定設定をレビューしてから有効化し、実際の通知受信も検証する。未検証宛先の登録やDNS変更・有料契約はしない。
+有効化前に専用DBへ0001〜0003 migrationを適用し、Email Routingが有効な送信元ドメインと認証済み受信先を確認する。`send_email` binding名はCONTACT_MONITOR_EMAIL、destination_addressとallowed_sender_addressesで制限。CONTACT_MONITOR_ENABLED=1、CONTACT_MONITOR_FROM/TO、triggers.crons=["*/15 * * * *"]を設定する。無料プランで検証済み受信先宛の送信が可能（2026-11-24公式変更）。候補・本番それぞれの固定設定をレビューしてから有効化し、実際の通知受信も検証する。未検証宛先の登録やDNS変更・有料契約はしない。
 
-通知送信試行は全体1時間に1回以下、同じ状態の再通知は1日1回。通知の送信結果不明の場合も次の試行まで待つため、通知メール自体が重複する可能性はあるが顧客メールには影響しない。D1自体の障害はCronエラーとして観測する必要があり、メール通知を保証できない。監視対象の未解決受付は手動確認後も残る。管理者による復旧記録と保持期間は別途確定し、未送信の証明なしに再送しない。SQLite/模擬メール10件合格。
+通知送信試行は全体1時間に1回以下、同じ状態の再通知は1日1回。通知の送信結果不明の場合も次の試行まで待つため、通知メール自体が重複する可能性はあるが顧客メールには影響しない。D1自体の障害はCronエラーとして観測する必要があり、メール通知を保証できない。0003の追記専用復旧イベントにより、管理者が確認した配送・手動対応を個別メール単位で記録できる。元のAPI状態は変更しない。未確認のもう一方のメールは監視対象に残る。訂正はreopen。未送信の証明なしに再送しない。監視12/12、復旧11/11合格。保持期間は別途確定し、現状自動削除なし。
 
 2026-12-10に既存Email Routingがenabled/readyであること、業務アドレスの有効なforward ruleと認証済み受信先が完全一致することを読み取り確認。管理者専用のCloudflare Email Sending CLIから試験通知1通を送り、実Gmail INBOXに到達したことを確認。秘密の宛先設定はGit除外領域に保存。候補D1のみ0002 migrationを適用し、元の候補設定をバックアップしたうえで候補configに固定宛先・固定差出人bindingとCronを追加。一括deploy成功（411eec04-a0a1-4223-be94-62172a49e681）、デプロイログのbindingとCronを確認。実Cronの発火・障害検知・送信は未試験（CLIによる送信経路試験と区別）。本番設定、DNS、メール転送ルールは変更していない。
 
@@ -94,6 +94,27 @@ python -B scripts/check-production-config.py --dry-run
 
 2026-12-10に上記本番ローカル手順を全て実行・合格。候補と本番用の各53ページで実GA4上位5記事の順序一致。候補の一括公開も終了0、77/77ページ、308、認証、ZIP、検索、D1集計合格。
 
+### 本番専用リソースの準備（2026-12-10）
+
+独立D1 `uchiwa-contact-production` をAPACヒントで作成、0001〜0003適用済み・受付0件。候補D1にも0003を適用、既存受付1件・未解決0件。本番専用Turnstile（managed、wwwのみ、no_clearance）を登録し、無効tokenでのsiteverifyはinvalid-input-response（秘密鍵の拒否なし）。新SMTP2GOキーの登録応答OK、送信専用/email/send。新規キーの管理者宛試験1通は応答が不明でActivity・Gmail受信未確認。再送せず照合継続。空payloadのみのAPI検査は403 INVALID_IN_PAYLOAD（配送成功の証明ではない）。
+
+Git除外の `backups/local-cms-ops/` に本番DB識別子、公開sitekey、認証済み監視宛先、本番秘密鍵とSMTP2GOキーのWindows DPAPI暗号化ファイルを保管。同一Windowsユーザー/PCでの復号に依存する。秘密値をGit・dist・ログ・チャットへ出さない。実Workerへのsecret登録は未実施。初回Worker作成と独自ドメイン切替は別の承認工程。
+
+```powershell
+python -B scripts/prepare-production-config.py --dry-run
+python -B scripts/test-prepare-production-config.py
+python -B scripts/test-contact-resolution.py
+volta run --node 22.22.2 npm run test:contact-monitor
+```
+
+実本番用設定は `worker/wrangler.production.jsonc`（Git除外）。テンプレートから生成し、候補DB/sitekeyを拒否。フォーム・監視無効、Cron/独自ドメインなし、workers.dev/preview URLs false、秘密のinline設定なし。D1とメールbindingのみ本番専用で用意。既存成果物を使ったWrangler dry-run合格。初回のリモートWorker作成は、公開ルートなし・フォーム無効・監視無効を再確認してから別途承認の下で実施する。Cloudflare公式の--secrets-fileによる同時secret登録を用い、実値の永続平文ファイルは作らない。初回のversions uploadは利用できない場合があるため、deployと混同しない。実際の本番ドメイン・フォーム・Cron有効化はさらに別の切替手順とする。
+
+### 手動復旧の記録
+
+`scripts/contact-resolution.py summary --target candidate` または `summary --target production --expected-database-id <独立確認済みUUID>` は読み取り専用集計。障害発生時は既存の履歴ツールとSMTP2GO Activity/受信確認で一通ずつ調査する。配信済みの証拠または手動対応完了を確認した場合だけ、同CLIのinspect→prepare（--private-terminal、--confirm-reviewed、--id、--kind、--outcome、--evidence）で追記SQLの私的ドラフトを作る。ドラフト作成だけでは未解決状態は変わらない。承認された管理者が対象D1のUUIDと内容を再照合して適用し、集計を再確認する。DBトリガーで古い状態/重複/上書き/削除を拒否する。クラウド実データの復旧イベント適用は未試験。現候補Workerは旧版のため、次回のLocal起動後にfresh build付き候補公開で新しい監視ロジックを反映する。
+
+保管方針は提案として、解決済み受付・対応記録1年、未解決は解決まで維持。法的・業務上の要件とユーザー承認後に、追記専用制約と整合する削除手順を別途設計する。現時点で削除は行わない。
+
 Local停止試験はshin-pfだけをLocalアプリから停止し、移行worktreeで `python -B scripts/verify-candidate-offline.py` を実行する。稼働中は拒否。2026-12-10にユーザーがStop siteを実行し、前後のLocal停止確認・全77 URL・検索6/6・ランキング5・ZIP・D1要確認0が合格。停止時のLocal routerのGET502/POST405にも対応済み。PCを完全停止した状態の別端末閲覧試験は未実施。送信を伴わない検査であり、正常メール実配送は以前の候補テストで確認済み。
 
 ### 本番切替の前提と切り戻し
@@ -101,6 +122,8 @@ Local停止試験はshin-pfだけをLocalアプリから停止し、移行worktr
 既存Vercel配信とロリポップを保持したままDNSのwww/apex・CNAME/A/AAAAとproxy状態を非公開バックアップに記録する。メール用MX/TXT（SPF/DKIM/DMARC等）は変更しない。候補全URL・フォーム・ZIP・検索・SEO・PC停止時動作を確認後、ユーザーの明示承認を得る。本番用Cloudflare設定に独立DB・Secret・監視を準備して、wwwの割当/切替とapex転送を個別確認する。切替失敗時は直前のDNS設定を復元し、Vercelと旧CMSへの依存を保持した旧サイトへ戻す。DNS反映は即時とは限らない。安定確認までは旧Vercel/ロリポップ契約と復元バックアップを削除しない。
 
 公式BINDエクスポート22レコードを `backups/local-cms-ops/dns-rollback-20261210.txt` に保全済み。旧CMSとnakamura-dev、unitygame、ワイルドカードのAが同じ接続先。ml/mmのMXはロリポップ。これらの利用実態・移行または廃止承認がない限りロリポップを解約しない。DNS変更前に直近のエクスポートを再取得して差分を確認する。
+
+詳細は `docs/legacy-host-inventory-20261210.md`。unitygameのUnity WebGL公開ルートはHTTP/HTTPS 200、nakamura-devは403、ml/mmはMX残存。契約全体の管理画面棚卸しは未完。SMTP2GO実アカウントは5/1000通（残995、次回2027-01-09、今回の送信試験前の値）、実プラン情報に支払い失敗・ダウングレード予約なし。今回の試験送信は不明のため残数の変更を断定しない。
 
 無料枠（2026-12-10公式資料）: 静的アセット20,000件/版・25MiB/件、静的配信リクエスト無料、Worker実行100,000/日・CPU10ms/実行・50サブリクエスト/実行、D1 500万行read/日・10万行write/日・5GB/アカウント、Turnstile 20 widget/アカウント、SMTP2GO 1,000通/月・200通/日。暫定フォーム10件/日なら最大20通/日・620通/31日、通常メール送信との合計が無料枠以内であることを別途確認する。実アカウントの契約/使用量は未確認。監視は最大96 Cron/日、検証済み宛先の通知送信無料。全表scanは保存件数とともに増加するためD1使用量を監視する。
 
@@ -113,3 +136,5 @@ https://developers.cloudflare.com/email-service/configuration/send-bindings/
 https://developers.cloudflare.com/workers/platform/limits/
 https://developers.cloudflare.com/d1/platform/pricing/
 https://support.smtp2go.com/hc/en-gb/articles/223087947-Free-Plan
+https://developers.cloudflare.com/workers/configuration/secrets/
+https://developers.cloudflare.com/workers/versions-and-deployments/deployment-management/

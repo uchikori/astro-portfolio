@@ -7,6 +7,7 @@ const ADDRESS = /^[A-Za-z0-9.!#$%&'*+/=?^_\x60{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2
 const validAddress = value => typeof value === "string" && value.length <= 254 && ADDRESS.test(value) && !value.includes("..");
 const issues = ["pending", "sending", "failed", "uncertain", "missing_id"];
 const classify = kind => `CASE
+  WHEN EXISTS(SELECT 1 FROM contact_resolution_effective e WHERE e.receipt_id=contact_receipts.id AND e.kind='${kind}') THEN NULL
   WHEN ${kind}_state IN ('pending','sending') AND created_at <= ?1 THEN ${kind}_state
   WHEN ${kind}_state IN ('failed','uncertain') THEN ${kind}_state
   WHEN ${kind}_state = 'submitted' AND trim(coalesce(${kind}_provider,''), char(9)||char(10)||char(13)||' ') = '' THEN 'missing_id'

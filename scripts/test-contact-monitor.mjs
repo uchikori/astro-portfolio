@@ -12,7 +12,7 @@ const privateData = "PRIVATE-visitor-data@example.invalid";
 
 function fixture(options = {}) {
   const sqlite = new DatabaseSync(":memory:");
-  for (const name of ["0001_contact.sql", "0002_contact_monitor.sql"]) {
+  for (const name of ["0001_contact.sql", "0002_contact_monitor.sql", "0003_contact_resolution.sql"]) {
     sqlite.exec(readFileSync(new URL("../worker/migrations/" + name, import.meta.url), "utf8"));
   }
   const runSql = (statement, sql, args, method) =>
@@ -178,4 +178,32 @@ test("full counts are retained beyond the bounded fingerprint snapshot", async (
   for (let i=0;i<205;i++) f.add("failed","submitted",i);
   assert.deepEqual(await f.run(),{status:"sent",total:205});
   assert.ok(f.alerts[0].text.includes("送信失敗: 205 / 0"));
+});
+
+test("manual attestation closes only one leg without changing receipt; reopening restores the alert", async () => {
+  const f=fixture();
+  const id=f.add("failed","uncertain",60,null,null);
+  const before=f.receipts();
+  const record=(kind,outcome,state,seq,evidence)=>f.sqlite.prepare(`INSERT INTO contact_resolution_events
+    (event_id,receipt_id,kind,outcome,observed_state,observed_missing,observed_seq,evidence)
+    VALUES (?,?,?,?,?,1,?,?)`).run(crypto.randomUUID(),id,kind,outcome,state,seq,evidence);
+  record("admin","handled","failed",0,"manual_handled");
+  assert.deepEqual(await f.run(),{status:"sent",total:1});
+  assert.ok(f.alerts[0].text.includes("送信失敗: 0 / 0"));
+  assert.ok(f.alerts[0].text.includes("送信結果不明: 0 / 1"));
+  record("reply","delivered","uncertain",0,"recipient_confirmation");
+  assert.deepEqual(await f.run(NOW+HOUR),{status:"healthy",total:0});
+  const seq=f.sqlite.prepare("SELECT MAX(seq) AS n FROM contact_resolution_events WHERE receipt_id=? AND kind='admin'").get(id).n;
+  record("admin","reopen","failed",seq,"correction");
+  assert.deepEqual(await f.run(NOW+HOUR),{status:"sent",total:1});
+  assert.ok(f.alerts[1].text.includes("送信失敗: 1 / 0"));
+  assert.deepEqual(f.receipts(),before);
+});
+
+test("missing resolution schema fails closed", async () => {
+  const f=fixture();
+  f.add("failed","submitted",1);
+  f.sqlite.exec("DROP VIEW contact_resolution_effective");
+  await assert.rejects(f.run(),{message:"Contact monitor database check or claim failed"});
+  assert.equal(f.alerts.length,0);
 });

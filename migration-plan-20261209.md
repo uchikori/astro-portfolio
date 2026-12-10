@@ -46,9 +46,9 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 | 3. Astro隔離・保全 | 完了 | master維持、専用worktree・復元ポイント・環境変数等9ファイルの照合済みバックアップ |
 | 4. Local接続 | 完了 | Local GraphQLから記事39・実績12を全生成。実機で既存下書きと公開記事のプレビュー合格、ユーザー側も確認済み。非公開fixtureによるWP自動保存反映7項目合格・fixture削除。公開漏洩防止の再ビルド監査合格 |
 | 5. 依存解消・静的化 | 静的配信・検索・GA4読み取り合格 | 70種類の生メディア・SEO用URLを変換、旧CMS/Local参照とも0、25MiB超0、画像欠落0。ZIP実配信・検索6/6成功。GA4実API取得・集計試験合格、本番計測は切替後確認 |
-| 6. 問い合わせ移植 | 正常経路・独立通知経路成功、実Cron/運用残 | CF7互換、Turnstile/D1、二重送信防止8/8、検証受付1件・2通受信。監視10/10、Cloudflareから管理者宛の試験通知1通Gmail到達、候補Cron設定準備。復旧記録と保存期間は本番前に確定 |
+| 6. 問い合わせ移植 | 正常経路・独立通知経路成功、復旧統合済み、本番配送確認残 | CF7互換、Turnstile/D1、二重送信防止8/8、検証受付1件・2通受信。監視12/12、復旧11/11、Cloudflare独立通知受信。候補・本番D1 0003済み。新本番キーの実配送は不明、再送せず照合。実Cron、復旧記録実適用、保持期間、本番Secret登録は残る |
 | 7. クラウド試験公開 | 合格 | 保護付き候補一括deploy、77/77 URL、認証拒否、noindex、ZIP実配信、検索6/6、旧URL308、ユーザー目視、フォーム2通受信、独立監視経路1通受信。監視Cron有効化済み・実障害時の動作は未検証 |
-| 8. 自動公開と総合QA | 一括公開・Local実停止・本番ローカルdry-run合格 | 候補build→検査→実deploy→smoke/検索の一括実行成功。本番専用distも監査/ZIP/dry-run成功。Local停止中の全77ページ・検索・ZIP・D1合格。PC完全停止試験、本番専用DB/秘密/ドメイン設定は残る |
+| 8. 自動公開と総合QA | 一括公開・Local実停止・本番ローカルdry-run合格 | 候補build→検査→実deploy→smoke/検索の一括実行成功。本番専用distも監査/ZIP/dry-run成功。Local停止中の全77ページ・検索・ZIP・D1合格。本番専用DB・認証を準備、公開なしの設定13/13・dry-run合格。PC完全停止試験、実Workerの秘密登録・配送確認は残る |
 | 9. 本番切替 | 未承認 | 差分レビュー、明示承認後のmaster統合・本番配信・DNS切替、切り戻し試験 |
 | 10. ロリポップ解約 | 未承認 | 全サービス・サブドメイン・メール棚卸し、受信実測、旧環境停止試験、別媒体保全と安定運用確認後に明示承認 |
 
@@ -165,3 +165,12 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 - ユーザーがshin-pfのStop siteを実行。nginx/MySQLの10107/10108へのTCP接続不可とLISTENなしを確認。Local router自体は稼働し、GET /graphqlがLocal固有の502 HTML、POSTがnginxの405 HTMLを返した。初回の停止ガードはPOST405を拒否したため、両方のエラーとLocal固有のGETエラー画面の組合せを認めるよう修正。汎用OSErrorを停止成功扱いしない。
 - `python -B scripts/verify-candidate-offline.py` 終了0。停止状態を試験前後に検査。候補版411eec04-a0a1-4223-be94-62172a49e681で全77 URL HTTP200、認証拒否、プレビュー/API404、旧記事308、問い合わせconfig200、サンプル画像/CSS完全SHA、ZIP27,732,558バイト完全SHA/HEAD/Range合格。ブラウザ検索6/6、39件全文index、ランキング5、ページ送り正常、旧/Local CMS要求0、計測要求0。D1総受付1、API両受理1、要確認0。新規フォーム送信・メール再送は行わず、実配送は以前の試験結果を保持。
 - Local停止中もクラウド配信は独立動作。PC自体の電源断・別端末試験は未実施。Localはユーザーが停止した状態を維持し、勝手に起動しない。本番/DNS/master変更なし。
+
+### 2026-12-10: 本番専用設定・復旧記録の統合
+
+- 前段階で本番専用D1をAPACヒントで作成（候補から分離）、0001〜0003の実migration成功、受付0・未解決0。www専用managed Turnstileを作成しDPAPI保管。実siteverifyの意図的な無効tokenはinvalid-input-response、secret拒否なし。実チャレンジの成功は切替後試験。本番用SMTP2GO送信専用キーを新規作成し、保存済み鍵と作成画面の一致を照合後、/email/sendのみ許可で正式登録（登録API status OK）。秘密値はGit・dist・チャットに出していない。
+- 本番SMTP2GOキーによる管理者宛1通の直接送信試験は応答不明。Gmail該当0、SMTP2GO Activityの該当件名なし（全5通表示）。再送せずprivate領域に試行マーカーを保全。送信を伴わない空payloadのAPI応答403 INVALID_IN_PAYLOADを確認したが、実配送は合格扱いにしない。既存候補の送信機能・メール設定は変更なし。
+- `scripts/prepare-production-config.py` が本番専用DB・sitekey・監視先の非公開設定を生成。候補資源との混用拒否、フォーム/監視無効、Cron/routeなし、workers.dev/preview false。試験13/13、現設定・既存distを用いたdry-run合格。本番Workerの初回リモート作成・Secret登録・ドメイン割当は未実施。初回uploadの制約、明示承認後の安全なsecret注入をREADMEに記載。
+- 追記専用復旧イベント0003を候補にも適用し、両DBの読取集計合格（候補1件・要確認0、本番0件）。監視に有効な復旧イベントの判定を追加、個別のadmin/reply、元状態不変、reopen、欠落schema停止を回帰検証12/12。復旧CLI11/11。draftはprivate領域にのみ作成、実適用は管理者の確認を要する。候補の公開Workerは旧版維持（Local停止中のためfresh build付き再公開を行わない）。本番前に実Cron・障害経路確認、保持期間決定、実配送確認を行う。
+- SMTP2GO実利用は試験前5/1000通、残995、2027-01-09リセット、実アカウント情報で支払い失敗なし・downgrade予約なし。旧DNS/HTTP棚卸しは `docs/legacy-host-inventory-20261210.md` に記録。unitygame HTTP/HTTPS200、nakamura-dev403、ml/mmのMX残存、ワイルドカード用途未確認。契約管理画面の全量棚卸しと別サービスの移行/廃止判断が残る。
+- 本番DNS・Vercel・master・GitHub・ロリポップ契約は変更なし。Local停止維持。次の合格条件は本番専用キーの配送結果確定、候補新監視のfresh build/実Cron、独立した非公開Workerの作成・Secret登録承認、本番切替承認、旧サービス保全。保存期間の提案は解決済み1年/未解決は解決まで、未承認のため削除しない。

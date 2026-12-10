@@ -108,6 +108,8 @@ def main():
     run("routing-tests",[*node,"npm","run","test:site-routing"],directory)
     run("ranking-tests",[*node,"npm","run","test:analytics-ranking"],directory)
     run("monitor-tests",[*node,"npm","run","test:contact-monitor"],directory)
+    run("resolution-tests",[py,"-B","scripts/test-contact-resolution.py"],directory)
+    run("production-config-tests",[py,"-B","scripts/test-prepare-production-config.py"],directory)
     run("ops-tests",[py,"-B","scripts/test-contact-ops.py"],directory)
     guard()
     run("dry-run",[*wr,"deploy","--config","worker/wrangler.candidate.jsonc","--dry-run","--outdir",str(directory/"bundle")],directory)
