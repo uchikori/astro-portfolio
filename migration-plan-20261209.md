@@ -47,7 +47,7 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 | 4. Local接続 | ビルド成功・画面QA待ち | Local GraphQLから記事39・実績12を全生成。静的ビルド終了0、画像9002/9002、サイトマップ77 URL。本番とID/URL一致（preview除外）。ローカル下書きプレビュー認証と現行表示の比較は未完 |
 | 5. 依存解消・静的化 | 静的配信物監査合格、画面/配信QA待ち | 70種類の生メディア・SEO用URLを変換、旧CMS/Local参照とも0、25MiB超0、画像欠落0。ZIP再構成テスト成功。検索/GA4/Cloudflare実行時QAは残存 |
 | 6. 問い合わせ移植 | 基本実装と模擬試験完了、実環境QA待ち | CF7の入力項目/通知・自動返信を移植、TurnstileとD1の連携、二重送信防止。模擬試験7件合格。実配送、履歴管理・配送失敗時の運用、保存期間は本番前に確定 |
-| 7. クラウド試験公開 | 未着手 | Cloudflare候補環境でアクセス制限/noindex。必要な場合のみVercel Preview。現行本番への影響なし |
+| 7. クラウド試験公開 | 準備完了・アカウントサブドメイン登録待ち | OAuth認証、専用D1初期化、全パス認証/noindex、dry-run成功。workers.dev未登録のため実配信未実施 |
 | 8. 自動公開と総合QA | 未着手 | 記事更新→ローカルビルド→検証→公開をコマンド化。PC停止中の全機能テスト、秘密/URL/画像/SEO確認、失敗時は公開停止 |
 | 9. 本番切替 | 未承認 | 差分レビュー、明示承認後のmaster統合・本番配信・DNS切替、切り戻し試験 |
 | 10. ロリポップ解約 | 未承認 | 全サービス・サブドメイン・メール棚卸し、受信実測、旧環境停止試験、別媒体保全と安定運用確認後に明示承認 |
@@ -106,3 +106,11 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 - 実際のSQL migrationをNode SQLiteインメモリに適用、HTTPは模擬fetch。 `npm run test:contact` 7/7合格（正常通知/自動返信/保存、同時重複、入力不正、認証・Origin、上限、配送失敗/不明、DB/JSON障害）。ZIPテストも再合格。Worker entryのpreview 404、設定なし503、静的配信委譲をNodeで確認。実際のメール送信なし。ブラウザの実Turnstile操作、実CloudflareのD1・routing・SMTP2GO配送、画面比較は未実施。
 - `build:local` 終了0（Astro 2分29秒）。記事39・制作実績12・サイトマップ77 URL。 `scripts/audit-static-cms.py` 終了0：9379ファイル、78 HTML、901,663,652 bytes、旧CMS参照0・Local参照0、生成アセット9000種類欠落0、CMSメディア70種類欠落0、分割ZIP検証済み、25MiB超0。公開候補HTMLのAPI/Turnstile切替とCF7 hidden field除去確認。ログ `backups/local-cms-contact-build-20261210.log`、監査 `backups/local-cms-contact-audit.json`。監査合格は配信物の静的検査に限り、本番公開承認ではない。
 - 次工程：ローカルの画面比較・操作確認、検証専用Cloudflare環境の準備（アクセス制限・noindex・別DB/テスト宛先）、実際のメール送受信・ZIP配信・PC停止テスト。配送失敗の運用、履歴管理、保存期間・秘密設定を確認してから公開可否を判定する。master・GitHub・DNS・本番は変更なし。
+
+### 2026-12-10: Cloudflare検証環境の準備
+
+- Wrangler 4.172.1を隔離したbackups/wrangler-toolingに導入。並行npm execのキャッシュ競合を回避。ローカルD1 migration成功、Wrangler dev（127.0.0.1:8790）でサイトマップ77/77 HTTP 200、preview/APIの無効化・不明URL404、未設定contact/config 503を確認。
+- ZIPは初回ローカル実配信で404となったため、/cms-media/*をWorker優先ルーティングへ修正。再試験でHTTP 200、27,732,558 bytes・SHA-256一致、HEAD 200、境界を跨ぐ64 bytes Range 206を確認。
+- scripts/browser-qa.mjsでPC/スマホ各6ページを現行本番と比較（本番分析通信を遮断、送信なし）。12/12 HTTP 200、title/H1/フォーム項目一致、候補側JS例外・横溢れなし。ローディング途中の比較と人気記事差、未設定フォーム503があるため全画面一致の合格判定は保留。24枚のスクリーンショットと報告はbackups/local-cms-browser-qa。独立Playwrightツールを利用し元node_modulesの更新なし。
+- ユーザーのOAuth承認後whoami成功。専用D1 uchiwa-contact-candidateをAPACに新規作成し0001 migration適用成功。既存Flamingoの履歴は転送なし。検証用Worker candidate.mjsは全パスでBasic認証を強制し、noindex/noarchive・private no-storeを付与。未認証・不正認証・設定欠落を拒否する単体試験合格。候補専用config/認証情報はGit除外、メール送信無効、preview URL無効、独自ドメイン割当なし。
+- Wrangler deploy --dry-run終了0。実デプロイを試みたが、アカウントのworkers.devサブドメイン未登録で停止。deployments listでWorkerがまだ存在しないことを確認。サブドメインをユーザーが登録した後に再試行する。検証用の全パスWorker実行は無料枠のリクエスト数に計上されるため、最終本番では静的配信優先に戻す。Cloudflare有料契約・DNS・Vercel本番・GitHub・masterの変更なし。
