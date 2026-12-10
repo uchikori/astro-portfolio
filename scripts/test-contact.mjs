@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import { handleContact, buildMails } from "../worker/contact.mjs";
+
+const hostname="candidate.example.invalid", origin="https://"+hostname;
+const base={"your-name":"テスト太郎","your-kana":"テストタロウ","your-company":"","your-mail":"test@example.invalid","your-menu":"お仕事依頼のご相談","your-message":"テスト本文\n2行目","your-accept[]":"プライバシーポリシーに同意する"};
+function fixture(options={}) {
+  const sqlite=new DatabaseSync(":memory:");
+  sqlite.exec(readFileSync(new URL("../worker/migrations/0001_contact.sql",import.meta.url),"utf8"));
+  const db={prepare(sql){return {bind(...args){return {
+    async first(){return sqlite.prepare(sql).get(...args)??null;},
+    async run(){return {meta:{changes:Number(sqlite.prepare(sql).run(...args).changes)}};}
+  };}};}};
+  const env={CONTACT_DB:db,CONTACT_ENABLED:"1",TURNSTILE_SECRET:"fake-secret",TURNSTILE_SITEKEY:"fake-sitekey",SMTP2GO_API_KEY:"fake-api",CONTACT_FROM:"sender@example.invalid",CONTACT_TO:"admin@example.invalid",CONTACT_REPLY_TO:"reply@example.invalid",CONTACT_HOSTNAME:hostname,...options.env};
+  const mails=[], checks=[];
+  async function mockFetch(url,init){
+    const body=JSON.parse(init.body);
+    if(url.includes("siteverify")){
+      checks.push(body);
+      return Response.json({success:true,hostname,action:"contact",...options.verify});
+    }
+    assert.equal(url,"https://api.smtp2go.com/v3/email/send");
+    assert.equal(init.headers["X-Smtp2go-Api-Key"],"fake-api");
+    mails.push(body);
+    if(options.timeoutAt===mails.length) throw new Error("network");
+    if(options.failAt===mails.length) return Response.json({data:{succeeded:0,failed:1}});
+    return Response.json({data:{succeeded:1,failed:0,email_id:"fake-"+mails.length}});
+  }
+  const call=(input,override={})=>handleContact(new Request(origin+"/api/contact",{method:"POST",headers:{"Content-Type":"application/json",Origin:origin,...override.headers},body:JSON.stringify(input)}),env,mockFetch);
+  const payload=(extra={})=>({...base,id:crypto.randomUUID(),token:"fake-token",...extra});
+  return {sqlite,env,mails,checks,call,payload,mockFetch};
+}
+test("normal submit, mail templates, D1 persistence and duplicate prevention",async()=>{
+  const f=fixture(), data=f.payload();
+  const res=await f.call(data);
+  assert.equal(res.status,200);assert.equal((await res.json()).status,"mail_sent");
+  assert.equal(f.mails.length,2);
+  assert.equal(f.mails[0].subject,"フォームからお問い合わせがありました。");
+  assert.equal(f.mails[1].subject,"お問い合わせありがとうございます");
+  assert.deepEqual(f.mails[0].to,["admin@example.invalid"]);
+  assert.deepEqual(f.mails[1].to,[base["your-mail"]]);
+  assert.equal(f.mails[0].custom_headers[0].value,base["your-mail"]);
+  assert.equal(f.mails[1].custom_headers[0].value,"reply@example.invalid");
+  assert.ok(f.mails.every(m=>m.text_body.includes(base["your-message"])));
+  const row=f.sqlite.prepare("SELECT * FROM contact_receipts").get();
+  assert.equal(row.admin_state,"submitted");assert.equal(row.reply_state,"submitted");
+  assert.equal(JSON.parse(row.payload)["your-name"],base["your-name"]);
+  assert.equal((await f.call({...data,token:"new-token"})).status,200);
+  assert.equal(f.mails.length,2);assert.equal(f.checks.length,1);
+  assert.equal((await f.call({...data,"your-message":"different"})).status,409);
+});
+test("concurrent duplicate: only one pair sent",async()=>{
+  const f=fixture(), data=f.payload();
+  const responses=await Promise.all([f.call(data),f.call(data),f.call(data)]);
+  assert.ok(responses.every(x=>[200,202].includes(x.status)));
+  assert.equal(f.mails.length,2);
+});
+test("required, kana, enum, email injection, consent and message limit",async()=>{
+  const f=fixture();
+  for(const bad of [{"your-name":""},{"your-kana":"ひらがな"},{"your-menu":"unknown"},{"your-mail":"x@example.invalid\r\nBcc:y@example.invalid"},{"your-accept[]":""},{"your-message":"x".repeat(10001)}]){
+    assert.equal((await f.call(f.payload(bad))).status,400);
+  }
+  assert.equal(f.mails.length,0);assert.equal(f.checks.length,0);
+});
+test("origin, token, hostname, action and disabled config fail closed",async()=>{
+  const f=fixture();
+  assert.equal((await f.call(f.payload(),{headers:{Origin:"https://evil.invalid"}})).status,403);
+  assert.equal((await f.call(f.payload({token:""}))).status,400);
+  for(const verify of [{success:false},{hostname:"evil.invalid"},{action:"other"}]){
+    const g=fixture({verify});
+    assert.equal((await g.call(g.payload())).status,400);
+    assert.equal(g.mails.length,0);
+  }
+  const g=fixture({env:{CONTACT_ENABLED:"0"}});
+  assert.equal((await g.call(g.payload())).status,503);
+  const config=await handleContact(new Request(origin+"/api/contact/config"),f.env,f.mockFetch);
+  assert.deepEqual(await config.json(),{sitekey:"fake-sitekey"});
+});
+test("daily and recipient limits",async()=>{
+  const f=fixture({env:{CONTACT_DAILY_LIMIT:"3"}});
+  for(let i=0;i<2;i++) assert.equal((await f.call(f.payload())).status,200);
+  assert.equal((await f.call(f.payload())).status,429);
+  assert.equal((await f.call(f.payload({"your-mail":"other@example.invalid"}))).status,200);
+  assert.equal((await f.call(f.payload({"your-mail":"third@example.invalid"}))).status,429);
+  assert.equal(f.mails.length,6);
+});
+test("provider rejection and ambiguous delivery persisted without retry",async()=>{
+  for(const options of [{failAt:1},{timeoutAt:2}]){
+    const f=fixture(options), data=f.payload();
+    const res=await f.call(data);
+    assert.equal(res.status,202);assert.equal((await res.json()).status,"accepted");
+    const row=f.sqlite.prepare("SELECT * FROM contact_receipts").get();
+    assert.equal(options.failAt?row.admin_state:row.reply_state,options.failAt?"failed":"uncertain");
+    assert.equal((await f.call(data)).status,202);
+    assert.equal(f.mails.length,2);
+  }
+});
+test("malformed JSON, oversized body and storage unavailable",async()=>{
+  const f=fixture();
+  for(const body of ["not-json",JSON.stringify({x:"x".repeat(66000)})]){
+    const res=await handleContact(new Request(origin+"/api/contact",{method:"POST",headers:{"Content-Type":"application/json",Origin:origin},body}),f.env,f.mockFetch);
+    assert.equal(res.status,400);
+  }
+  f.sqlite.close();
+  assert.equal((await f.call(f.payload())).status,503);
+  assert.equal(f.mails.length,0);
+});

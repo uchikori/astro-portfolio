@@ -10,7 +10,8 @@ const wordpressApiUrl = import.meta.env.WORDPRESS_API_URL || "";
 const wpBaseUrl = wordpressApiUrl.replace(/\/graphql$/, "");
 const formId = import.meta.env.CONTACT_FORM_ID || "166";
 const unitTag = `wpcf7-f${formId}-p0-o1`;
-const cf7Endpoint = `${wpBaseUrl}/wp-json/contact-form-7/v1/contact-forms/${formId}/feedback`;
+const workerContact = import.meta.env.WP_CMS_STATIC === "1";
+const cf7Endpoint = workerContact ? "/api/contact" : `${wpBaseUrl}/wp-json/contact-form-7/v1/contact-forms/${formId}/feedback`;
 ---
 
 <Base pageType="contact" bodyClass="contact">
@@ -33,9 +34,11 @@ const cf7Endpoint = `${wpBaseUrl}/wp-json/contact-form-7/v1/contact-forms/${form
             method="post"
             novalidate
           >
-            <input type="hidden" name="_wpcf7" value={formId} />
-            <input type="hidden" name="_wpcf7_unit_tag" value={unitTag} />
-            <input type="hidden" name="_wpcf7_container_post" value="0" />
+            {!workerContact && <>
+              <input type="hidden" name="_wpcf7" value={formId} />
+              <input type="hidden" name="_wpcf7_unit_tag" value={unitTag} />
+              <input type="hidden" name="_wpcf7_container_post" value="0" />
+            </>}
 
             <div class="bl_contactForm_group">
               <label for="your-name">
@@ -162,6 +165,7 @@ const cf7Endpoint = `${wpBaseUrl}/wp-json/contact-form-7/v1/contact-forms/${form
             </div>
 
             <div class="bl_contactForm_submit">
+              {workerContact && <div id="contact-turnstile" aria-label="スパム対策認証"></div>}
               <button type="submit" id="submit-button" disabled>
                 <span class="el_spinner" style="display: none;"></span>
                 <span>送信する</span>
@@ -183,7 +187,7 @@ const cf7Endpoint = `${wpBaseUrl}/wp-json/contact-form-7/v1/contact-forms/${form
             </div>
           </div>
 
-          <p id="submit-result" class="bl_contactForm_submit_result"></p>
+          <p id="submit-result" class="bl_contactForm_submit_result" role="status" aria-live="polite"></p>
         </div>
       </main>
     </PageWrapper>
@@ -238,13 +242,18 @@ const cf7Endpoint = `${wpBaseUrl}/wp-json/contact-form-7/v1/contact-forms/${form
   }
 </style>
 
-<script define:vars={{ cf7Endpoint }}>
+<script define:vars={{ cf7Endpoint, workerContact }}>
   // 各フィールドを取得
   const form = document.getElementById("contact-form");
   const result = document.getElementById("submit-result");
   const successMessage = document.getElementById("submit-success");
   const submitButton = document.getElementById("submit-button");
   const privacyCheckbox = document.getElementById("your-accept");
+  let submitting = false;
+  let token = "";
+  let widgetId;
+  let receiptId = "";
+  let receiptPayload = "";
   const requiredFields = Array.from(
     form?.querySelectorAll(
       "input[required]:not([type='checkbox']), select[required], textarea[required]",
@@ -287,8 +296,8 @@ const cf7Endpoint = `${wpBaseUrl}/wp-json/contact-form-7/v1/contact-forms/${form
 
     if (field.name === "your-kana") {
       if (!value) return "フリガナを入力してください。";
-      if (!/^[\u30A0-\u30FF\u3005\u3041-\u309Fー]+$/.test(value)) {
-        return "フリガナはカナで入力してください。";
+      if (!(workerContact ? /^[ァ-ヾ]+$/u : /^[\u30A0-\u30FF\u3005\u3041-\u309Fー]+$/).test(value)) {
+        return workerContact ? "全角カタカナで入力してください。" : "フリガナはカナで入力してください。";
       }
       return "";
     }
@@ -376,7 +385,7 @@ const cf7Endpoint = `${wpBaseUrl}/wp-json/contact-form-7/v1/contact-forms/${form
     const allValid =
       requiredFields.every((field) => validateField(field)) &&
       !!privacyCheckbox?.checked;
-    submitButton?.toggleAttribute("disabled", !allValid);
+    submitButton?.toggleAttribute("disabled", !allValid || submitting || (workerContact && !token));
 
     if (privacyCheckbox && touchedFields.has(privacyCheckbox)) {
       privacyErrorElement.textContent = privacyCheckbox.checked
@@ -395,8 +404,38 @@ const cf7Endpoint = `${wpBaseUrl}/wp-json/contact-form-7/v1/contact-forms/${form
   showFormState();
   updateSubmitState();
 
+  if (workerContact) {
+    (async () => {
+      try {
+        const config = await fetch("/api/contact/config", {cache:"no-store"});
+        if (!config.ok) throw new Error("contact unavailable");
+        const {sitekey} = await config.json();
+        if (!sitekey) throw new Error("missing site key");
+        if (!window.turnstile) {
+          await new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+            script.async = true;
+            script.onload = resolve;
+            script.onerror = reject;
+            document.head.appendChild(script);
+          });
+        }
+        widgetId = window.turnstile.render("#contact-turnstile", {
+          sitekey, action:"contact", appearance:"interaction-only",
+          callback: value => { token = value; updateSubmitState(); },
+          "expired-callback": () => { token = ""; updateSubmitState(); },
+          "error-callback": () => { token = ""; result.textContent = "認証に失敗しました。再読み込みしてお試しください。"; updateSubmitState(); },
+        });
+      } catch {
+        result.textContent = "現在お問い合わせフォームをご利用いただけません。時間をおいてお試しください。";
+      }
+    })();
+  }
+
   form?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (submitting || (workerContact && !token)) return;
 
     markAllFieldsTouched();
     const isFormValid =
@@ -414,28 +453,54 @@ const cf7Endpoint = `${wpBaseUrl}/wp-json/contact-form-7/v1/contact-forms/${form
       return;
     }
 
+    submitting = true;
     submitButton?.setAttribute("disabled", "true");
     result.textContent = "";
 
     const formData = new FormData(e.currentTarget);
 
     try {
+      let body = formData;
+      let headers;
+      if (workerContact) {
+        const payload = Object.fromEntries(formData.entries());
+        delete payload["cf-turnstile-response"];
+        const serialized = JSON.stringify(payload);
+        if (serialized !== receiptPayload || !receiptId) {
+          receiptId = crypto.randomUUID();
+          receiptPayload = serialized;
+        }
+        body = JSON.stringify({...payload, id:receiptId, token});
+        headers = {"Content-Type":"application/json"};
+      }
       const response = await fetch(cf7Endpoint, {
         method: "POST",
-        body: formData,
+        body, headers,
       });
 
       const data = await response.json();
 
-      if (data.status === "mail_sent") {
+      if (data.status === "mail_sent" || (workerContact && data.status === "accepted")) {
         form.reset();
         touchedFields.clear();
         showSuccessState();
+        if (workerContact && data.status === "accepted") result.textContent = data.message;
+        receiptId = "";
+        receiptPayload = "";
         updateSubmitState();
         return;
       } else {
         if (data.invalid_fields && data.invalid_fields.length > 0) {
-          console.table(data.invalid_fields);
+          for (const item of data.invalid_fields) {
+            const field = document.getElementById(item.field);
+            if (field === privacyCheckbox && privacyErrorElement) privacyErrorElement.textContent = item.message;
+            else if (field) {
+              const error = errorElements.get(field) || createErrorElement(field);
+              errorElements.set(field, error);
+              error.textContent = item.message;
+              field.setAttribute("aria-invalid", "true");
+            }
+          }
         }
         result.textContent = data.message || "送信に失敗しました。";
       }
@@ -444,6 +509,11 @@ const cf7Endpoint = `${wpBaseUrl}/wp-json/contact-form-7/v1/contact-forms/${form
       result.textContent =
         "送信に失敗しました。時間をおいて再度お試しください。";
     } finally {
+      submitting = false;
+      if (workerContact) {
+        token = "";
+        if (widgetId !== undefined) window.turnstile?.reset(widgetId);
+      }
       updateSubmitState();
     }
   });

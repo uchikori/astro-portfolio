@@ -45,8 +45,8 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 | 2. Local復元 | 完了 | All-in-One WP Migration成功表示、PHP 8.4.28、MySQL 8.4.0、記事39・実績12のID一致、アイキャッチ51/51 HTTP 200、71テーブル、メディア登録1007件 |
 | 3. Astro隔離・保全 | 完了 | master維持、専用worktree・復元ポイント・環境変数等9ファイルの照合済みバックアップ |
 | 4. Local接続 | ビルド成功・画面QA待ち | Local GraphQLから記事39・実績12を全生成。静的ビルド終了0、画像9002/9002、サイトマップ77 URL。本番とID/URL一致（preview除外）。ローカル下書きプレビュー認証と現行表示の比較は未完 |
-| 5. 依存解消・静的化 | メディア・URL変換実装済み、画面/配信QA待ち | 70種類の生メディアと内部リンク・OGP・JSON-LDを変換。旧CMS参照0、Local参照はCF7の1箇所のみ。25MiB超ファイル0、ZIP再構成のローカルテスト成功。検索/GA4/Cloudflare実行時QAは残存 |
-| 6. 問い合わせ移植 | 実設定調査開始 | CF7 ID 5の実設定、Mail/Mail(2)有効、Flamingo有効を確認。入力検証・スパム対策・保存要件・メール配送/再試行を設計し実装する。秘密はWorker側のみ |
+| 5. 依存解消・静的化 | 静的配信物監査合格、画面/配信QA待ち | 70種類の生メディア・SEO用URLを変換、旧CMS/Local参照とも0、25MiB超0、画像欠落0。ZIP再構成テスト成功。検索/GA4/Cloudflare実行時QAは残存 |
+| 6. 問い合わせ移植 | 基本実装と模擬試験完了、実環境QA待ち | CF7の入力項目/通知・自動返信を移植、TurnstileとD1の連携、二重送信防止。模擬試験7件合格。実配送、履歴管理・配送失敗時の運用、保存期間は本番前に確定 |
 | 7. クラウド試験公開 | 未着手 | Cloudflare候補環境でアクセス制限/noindex。必要な場合のみVercel Preview。現行本番への影響なし |
 | 8. 自動公開と総合QA | 未着手 | 記事更新→ローカルビルド→検証→公開をコマンド化。PC停止中の全機能テスト、秘密/URL/画像/SEO確認、失敗時は公開停止 |
 | 9. 本番切替 | 未承認 | 差分レビュー、明示承認後のmaster統合・本番配信・DNS切替、切り戻し試験 |
@@ -95,3 +95,14 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 - Mail: 件名「フォームからお問い合わせがありました。」、管理者通知先 info@uchiwa-design.net、Reply-Toは問い合わせ元、プレーンテキスト。Mail(2)は有効、件名「お問い合わせありがとうございます」、宛先は問い合わせ元、Reply-ToはWP管理者メール、入力内容の控えと営業時間・署名を含むプレーンテキスト。移行後の送信元はSMTP2GOで認証済みの独自ドメインに統一し、Reply-Toを設定として管理する。実際の配送先や署名の変更は確認後。元設定はLocal DBに残っている。メール送信は未実施。
 - 有効テーマmyportfolioにはカナのサーバー側検証フック（全角カタカナ）あり。CF7 Extras 0.10.0、Flamingo 2.6.4有効、Flamingo受信履歴4件。履歴本文・個人情報は取得/コミットしていない。CF7追加設定は空。スパム対策の有効状態、Extrasの有効機能、保存・再試行方式はさらに確認する。添付ファイルのUI追加、個人情報保存の新規クラウド移行、本番メール送信は未実施。
 - 次工程: 既存表示の比較と、CF7実設定を基準にしたWorker/Turnstile/SMTP2GOの互換実装、Flamingo相当の保存と重複防止の設計。最後に候補環境で実配信とZIPダウンロードを検証し、Local停止時の公開動作を確認する。
+
+### 2026-12-10: お問い合わせWorkerの基本実装
+
+- `worker/contact.mjs`、`worker/index.mjs`、`worker/migrations/0001_contact.sql` を新設。公開候補のフォームのみ同一オリジン `/api/contact` へJSON送信し、従来のCF7モードは保持。既存フォームの項目・4択・同意・完了表示・メール件名/本文を維持。LocalのCF7 Mail/Mail(2)を再読取り済み。WP CLI通常evalで一度エラーが出たため、プラグイン/テーマを省いた読み取り専用CLIで再確認、Local HTTP 200。WP・本番には書込みなし。
+- Turnstileは公開サイトキーをconfig APIから取得し、interaction-onlyのwidgetを表示。サーバーでSiteverify成功、hostname/action、Originを照合。必須・全角カタカナ（従来WPテーマの検証規則）・メール形式・選択肢・同意・入力長をサーバーでも検証。秘密はWorker側のみ。CONTACT_ENABLED=0を初期値とし、未設定時は送信不可。フォームに添付欄は追加しない。
+- SMTP2GOの標準メールAPIへ管理者通知と自動返信を別々に送る。認証済み送信元・通知先・返信先を設定変数に分離。現行の返信先管理者メールと業務アドレスの扱いは本番設定時に確認する。API受理と最終配送は区別する。
+- D1に受付ID・入力内容・時刻・2通の送信状態/識別子を送信前に保存。受付IDと内容一致による重複防止。同時リクエストはSQLの一意制約/条件付き更新で送信を一度に制限。配送結果が不明な状態で自動再送しない。保存済み配送未確認はHTTP 202で受付済みを表示。初期制限はUTC日付あたり全体10件/同一メールアドレス2件（暫定値、無料枠・既存利用と合わせ確認）。個人情報の保存期間・削除・バックアップ・閲覧権限、管理者用の履歴確認/失敗通知/安全な再送運用は本番前の必須課題。既存Flamingoの4件はLocalに保持しクラウドへ転送しない。
+- `worker/wrangler.example.jsonc` は未設定・送信OFFのひな形。実際のD1/Turnstile/SMTP2GO設定は未作成。静的ファイル優先ルーティング、APIとpreviewはWorker優先、ZIPは静的ファイルが存在しないパスでWorkerに渡す。 `worker/README.md` に設定・テスト・配送未確認の調査手順を記載。秘密ファイルはGit除外。
+- 実際のSQL migrationをNode SQLiteインメモリに適用、HTTPは模擬fetch。 `npm run test:contact` 7/7合格（正常通知/自動返信/保存、同時重複、入力不正、認証・Origin、上限、配送失敗/不明、DB/JSON障害）。ZIPテストも再合格。Worker entryのpreview 404、設定なし503、静的配信委譲をNodeで確認。実際のメール送信なし。ブラウザの実Turnstile操作、実CloudflareのD1・routing・SMTP2GO配送、画面比較は未実施。
+- `build:local` 終了0（Astro 2分29秒）。記事39・制作実績12・サイトマップ77 URL。 `scripts/audit-static-cms.py` 終了0：9379ファイル、78 HTML、901,663,652 bytes、旧CMS参照0・Local参照0、生成アセット9000種類欠落0、CMSメディア70種類欠落0、分割ZIP検証済み、25MiB超0。公開候補HTMLのAPI/Turnstile切替とCF7 hidden field除去確認。ログ `backups/local-cms-contact-build-20261210.log`、監査 `backups/local-cms-contact-audit.json`。監査合格は配信物の静的検査に限り、本番公開承認ではない。
+- 次工程：ローカルの画面比較・操作確認、検証専用Cloudflare環境の準備（アクセス制限・noindex・別DB/テスト宛先）、実際のメール送受信・ZIP配信・PC停止テスト。配送失敗の運用、履歴管理、保存期間・秘密設定を確認してから公開可否を判定する。master・GitHub・DNS・本番は変更なし。

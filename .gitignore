@@ -3,6 +3,10 @@ dist/
 # generated types
 .astro/
 .vercel/
+.wrangler/
+.dev.vars
+.dev.vars.*
+worker/wrangler.local.jsonc
 
 # dependencies
 node_modules/
