@@ -221,3 +221,8 @@ LocalでWPを編集、ローカルでAstro SSG、Cloudflare Workers Static Asset
 - 専用QA設定/期限/DB UUID照合、dry-run成功。Wranglerの相対outdirが作業ツリー内に生成されたため初回deployガードで停止（クラウドdeploy未実行）。自分で作ったbundleだけをGit除外のprivate opsへ移動しcleanを再確認。QA DBの0004のみ適用成功。両診断テーブル確認、従来受付1件・両uncertainのまま。candidate/production DBには0004未適用。
 - QA版29c28f10-7ec5-4caa-b1e0-600baeafaefb公開成功、以前のQA版07a18272-93ed-454a-8a92-dfab11b6c3fdを保全。匿名401、認証済み200、config200、preview404、noindex/no-store、secret名2件確認。09:24:53.787 UTC（18:24:53 JST）に実bindingのdocumented_format=1を確認。診断機能は実メール未試験。既存QA受付1、両uncertain、配送診断0。候補受付1/未解決0、本番受付0/未解決0、master/origin/master c8a5f56。
 - QAの12月10日UTC受付枠は消費済み。制限と既存期限を変更しない場合、次の新規試験は12月11日09:00〜17:44:19 JSTの範囲内。既存受付を再送せず、固定テスト内容・宛先を使う。現時点で診断付きの実メール送信は実施していない。キー形式不備の可能性は除外したが、登録値一致、provider response、原因特定、同一環境でのキー比較と配送成功は未完。本番・候補Workerの再配信、キー再登録、DNS切替なし。
+
+### 2026-12-10: 専用QAの受付上限引き上げ
+
+- ユーザー指示により専用QAのみ日次全体および固定宛先別を10件/UTC日へ変更（最大20通/日）。既存受付の削除・リセットなし、既存受付の自動再送なし。候補・本番の宛先別2件制限は維持。認証、固定宛先、Turnstile、診断、DB、キー、公開期限2026-12-11 17:44:19 JSTは変更しない。設定旧版はprivate opsへ保全。
+- コミット42e8c50、回帰27/27、同一固定宛先の並列10件受付・11件目拒否・別宛先拒否・重複送信防止・他環境の宛先別制限維持を模擬試験で確認。専用QA dry-run/deploy成功、版60871dfb-c852-40ff-b602-6661fd65a21f。認証・config・noindex/no-store・preview404の公開smoke合格。実D1の本日使用1件、残9件。今回の変更で新規メール送信なし。次は同じ内容の新規試験を1回実施し、診断と実受信を照合する。
