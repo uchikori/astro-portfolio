@@ -20,7 +20,7 @@ function fixture(options={}) {
     const body=JSON.parse(init.body);
     if(url.includes("siteverify")){
       checks.push(body);
-      return Response.json({success:true,hostname,action:"contact",...options.verify});
+      return Response.json({success:true,hostname:env.CONTACT_HOSTNAME,action:"contact",...options.verify});
     }
     assert.equal(url,"https://api.smtp2go.com/v3/email/send");
     assert.equal(init.headers["X-Smtp2go-Api-Key"],"fake-api");
@@ -30,7 +30,7 @@ function fixture(options={}) {
     if(options.failAt===mails.length) return Response.json({data:{succeeded:0,failed:1}});
     return Response.json({data:{succeeded:1,failed:0,email_id:"fake-"+mails.length}});
   }
-  const call=(input,override={})=>handleContact(new Request(origin+"/api/contact",{method:"POST",headers:{"Content-Type":"application/json",Origin:origin,...override.headers},body:JSON.stringify(input)}),env,mockFetch);
+  const call=(input,override={})=>handleContact(new Request("https://"+env.CONTACT_HOSTNAME+"/api/contact",{method:"POST",headers:{"Content-Type":"application/json",Origin:"https://"+env.CONTACT_HOSTNAME,...override.headers},body:JSON.stringify(input)}),env,mockFetch);
   const payload=(extra={})=>({...base,id:crypto.randomUUID(),token:"fake-token",...extra});
   return {sqlite,env,mails,checks,call,payload,mockFetch};
 }
@@ -87,6 +87,24 @@ test("daily and recipient limits",async()=>{
   assert.equal((await f.call(f.payload({"your-mail":"other@example.invalid"}))).status,200);
   assert.equal((await f.call(f.payload({"your-mail":"third@example.invalid"}))).status,429);
   assert.equal(f.mails.length,6);
+});
+test("dedicated QA allows ten same-recipient receipts, no more and no duplicate delivery",async()=>{
+  const recipient="uchiwa.cs@gmail.com";
+  const settings={CONTACT_MAIL_QA:"1",CONTACT_TEST_ONLY:"1",CONTACT_TEST_EMAIL:recipient,CONTACT_DAILY_LIMIT:"10",CONTACT_HOSTNAME:"uchiwa-production-mail-qa.uchiwa-design.workers.dev"};
+  const f=fixture({env:settings});
+  const payloads=Array.from({length:10},()=>f.payload({"your-mail":recipient}));
+  const results=await Promise.all(payloads.map(p=>f.call(p)));
+  assert.ok(results.every(r=>r.status===200));
+  assert.equal((await f.call(f.payload({"your-mail":recipient}))).status,429);
+  assert.equal((await f.call(f.payload({"your-mail":"other@example.invalid"}))).status,400);
+  assert.equal((await f.call(payloads[0])).status,200);
+  assert.equal(f.mails.length,20);
+  for(const overrides of [{CONTACT_HOSTNAME:hostname},{CONTACT_TEST_ONLY:"0"},{CONTACT_MAIL_QA:"0"},{CONTACT_TEST_EMAIL:base["your-mail"]}]){
+    const g=fixture({env:{...settings,...overrides}});
+    for(let i=0;i<2;i++)assert.equal((await g.call(g.payload({"your-mail":g.env.CONTACT_TEST_EMAIL}))).status,200);
+    assert.equal((await g.call(g.payload({"your-mail":g.env.CONTACT_TEST_EMAIL}))).status,429);
+    assert.equal(g.mails.length,4);
+  }
 });
 test("provider rejection and ambiguous delivery persisted without retry",async()=>{
   for(const options of [{failAt:1},{timeoutAt:2}]){

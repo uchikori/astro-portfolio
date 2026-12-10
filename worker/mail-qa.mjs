@@ -24,7 +24,7 @@ export function qaAllowed(request, env, now = Date.now()) {
     env.CONTACT_TO === "info@uchiwa-design.net" &&
     env.CONTACT_REPLY_TO === "info@uchiwa-design.net" &&
     env.CONTACT_TEST_EMAIL === RECIPIENT &&
-    env.CONTACT_DAILY_LIMIT === "1";
+    env.CONTACT_DAILY_LIMIT === "10";
 }
 export default {
   async fetch(request, env) {
@@ -36,7 +36,7 @@ export default {
         "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow, noarchive"
       }});
     }
-    const response = await candidate.fetch(request, {...env, CONTACT_TEST_ONLY:"1", CONTACT_MONITOR_ENABLED:"0", CONTACT_DIAGNOSTICS_ENABLED:"1"});
+    const response = await candidate.fetch(request, {...env, CONTACT_TEST_ONLY:"1", CONTACT_MONITOR_ENABLED:"0", CONTACT_DIAGNOSTICS_ENABLED:"1", CONTACT_MAIL_QA:"1"});
     if (request.method === "GET" && new URL(request.url).pathname === "/api/contact/config" && response.ok) {
       await recordKeyFormat(env);
     }

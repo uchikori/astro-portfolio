@@ -127,9 +127,16 @@ export async function handleContact(request, env, fetcher=fetch) {
     // Bound daily email consumption and atomically reserve a receipt before any external mail.
     const limit=Number(env.CONTACT_DAILY_LIMIT || 10);
     if (!Number.isInteger(limit) || limit<1 || limit>50) return error();
+    // Only the dedicated, authenticated mail QA entry may relax the per-address
+    // limit. Candidate and production retain the existing limit of two.
+    const qaLimit = env.CONTACT_MAIL_QA === "1" && env.CONTACT_TEST_ONLY === "1" &&
+      env.CONTACT_HOSTNAME === "uchiwa-production-mail-qa.uchiwa-design.workers.dev" &&
+      env.CONTACT_TEST_EMAIL === "uchiwa.cs@gmail.com" &&
+      limit === 10;
+    const emailLimit = qaLimit ? 10 : 2;
     const day=new Date().toISOString().slice(0,10);
     const emailHash=await digest(data["your-mail"].toLowerCase());
-    const inserted=await db.prepare("INSERT OR IGNORE INTO contact_receipts (id,payload_hash,payload,created_at,day,email_hash,admin_state,reply_state) SELECT ?,?,?,?,?,?,'pending','pending' WHERE (SELECT COUNT(*) FROM contact_receipts WHERE day=?) < ? AND (SELECT COUNT(*) FROM contact_receipts WHERE day=? AND email_hash=?) < 2").bind(id,hash,payload,new Date().toISOString(),day,emailHash,day,limit,day,emailHash).run();
+    const inserted=await db.prepare("INSERT OR IGNORE INTO contact_receipts (id,payload_hash,payload,created_at,day,email_hash,admin_state,reply_state) SELECT ?,?,?,?,?,?,'pending','pending' WHERE (SELECT COUNT(*) FROM contact_receipts WHERE day=?) < ? AND (SELECT COUNT(*) FROM contact_receipts WHERE day=? AND email_hash=?) < ?").bind(id,hash,payload,new Date().toISOString(),day,emailHash,day,limit,day,emailHash,emailLimit).run();
     if (inserted.meta.changes !== 1) {
       const existing=await db.prepare("SELECT payload_hash, admin_state, reply_state FROM contact_receipts WHERE id=?").bind(id).first();
       return existing ? (existing.payload_hash===hash?receipt(existing,id):error(409)) : json({status:"mail_failed",message:"受付上限に達しました。時間をおいて再度お試しください。"},429);

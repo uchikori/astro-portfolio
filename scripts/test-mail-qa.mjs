@@ -4,10 +4,11 @@ import { qaAllowed, documentedKeyFormat, HOST, RECIPIENT } from "../worker/mail-
 const now=Date.now();
 const env={MAIL_QA_EXPIRES:new Date(now+3600000).toISOString(),CONTACT_HOSTNAME:HOST,
   CONTACT_FROM:"info@uchiwa-design.net",CONTACT_TO:"info@uchiwa-design.net",
-  CONTACT_REPLY_TO:"info@uchiwa-design.net",CONTACT_TEST_EMAIL:RECIPIENT,CONTACT_DAILY_LIMIT:"1"};
+  CONTACT_REPLY_TO:"info@uchiwa-design.net",CONTACT_TEST_EMAIL:RECIPIENT,CONTACT_DAILY_LIMIT:"10"};
 const request=new Request("https://"+HOST+"/contact/");
 test("exact dedicated hostname and fixed recipient policy",()=>{
   assert.equal(qaAllowed(request,env,now),true);
+  for(const limit of ["1","2","11","50","100"]) assert.equal(qaAllowed(request,{...env,CONTACT_DAILY_LIMIT:limit},now),false);
   assert.equal(qaAllowed(new Request("https://www.uchiwa-design.net/"),env,now),false);
   for(const key of ["CONTACT_FROM","CONTACT_TO","CONTACT_REPLY_TO","CONTACT_TEST_EMAIL","CONTACT_HOSTNAME","CONTACT_DAILY_LIMIT"]){
     assert.equal(qaAllowed(request,{...env,[key]:"other"},now),false,key);
