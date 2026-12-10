@@ -50,6 +50,7 @@ def digest_tree(root):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fresh",action="store_true",help="Rebuild from Local before verification")
+    parser.add_argument("--live",action="store_true",help="Validate approved live configuration without deployment")
     args=parser.parse_args()
     if git("branch","--show-current")!="migration/local-wordpress":
         raise RuntimeError("Only the migration worktree is permitted")
@@ -63,8 +64,10 @@ def main():
     setup=load("prepare-production-config")
     setup.require_ignored()
     cfg=setup.expected_config()
+    if args.live:
+        cfg=setup.live_config(cfg)
     if setup.guard.load_json(setup.OUTPUT)!=cfg:
-        raise RuntimeError("Production configuration is not the disabled reviewed configuration")
+        raise RuntimeError("Production configuration does not match selected mode; use --live after approved cutover")
     before=checks.public_ids()
     folder=OPS / ("production-preflight-"+dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"))
     folder.mkdir(parents=True,exist_ok=False)
@@ -99,7 +102,7 @@ def main():
     run("monitor-runtime",[*node,"node","scripts/test-contact-monitor-runtime.mjs"])
     for name in ("production-config","prepare-production-config","contact-resolution"):
         run(name,[*py,"scripts/test-"+name+".py"])
-    run("disabled-production-dry-run",[*py,"scripts/prepare-production-config.py","--dry-run"])
+    run("live-production-dry-run" if args.live else "disabled-production-dry-run",[*py,"scripts/prepare-production-config.py","--dry-run",*(["--live"] if args.live else [])])
     if git("rev-parse","HEAD")!=commit or git("status","--porcelain"):
         raise RuntimeError("Source changed during preflight")
     if setup.guard.load_json(setup.OUTPUT)!=cfg:
@@ -108,9 +111,9 @@ def main():
         raise RuntimeError("Public article IDs changed during verification")
     result.update({"source_commit":commit,"fresh_build":args.fresh,
         "artifacts":digest_tree(DIST),"manifest_sha256":hashlib.sha256(MANIFEST.read_bytes()).hexdigest(),
-        "contact":"disabled","monitor":"disabled","remote_deployment":False,
+        "contact":"enabled" if args.live else "disabled","monitor":"enabled" if args.live else "disabled","remote_deployment":False,
         "ready_to_switch":False,
-        "remaining_gates":["verify current private production deployment","PC power-off independent device check","fresh DNS rollback evidence","explicit domain cutover approval","post-cutover production delivery and cron checks"]})
+        "remaining_gates":(["verify active production bindings and www route","explicit release approval","post-release smoke checks"] if args.live else ["verify current private production deployment","PC power-off independent device check","fresh DNS rollback evidence","explicit domain cutover approval","post-cutover production delivery and cron checks"])})
     (folder/"preflight.json").write_text(json.dumps(result,indent=2,ensure_ascii=True),encoding="utf-8")
     print(json.dumps(result,ensure_ascii=True),flush=True)
     print("Preflight PASS; not permission to publish",flush=True)

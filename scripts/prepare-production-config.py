@@ -132,6 +132,15 @@ def expected_config():
     )
 
 
+def live_config(disabled):
+    """Exact approved www-only production configuration after cutover."""
+    config = copy.deepcopy(disabled)
+    config["vars"].update(CONTACT_ENABLED="1", CONTACT_MONITOR_ENABLED="1")
+    config["routes"] = [{"pattern": "www.uchiwa-design.net", "custom_domain": True}]
+    config["triggers"] = {"crons": ["*/15 * * * *"]}
+    return config
+
+
 def require_ignored():
     branch = subprocess.check_output(["git", "branch", "--show-current"], cwd=ROOT, text=True).strip()
     if branch != "migration/local-wordpress":
@@ -184,12 +193,15 @@ def dry_run(config):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="Also bundle locally with existing production artifacts")
+    parser.add_argument("--live", action="store_true", help="Validate approved live www-only configuration; never deploy")
     args = parser.parse_args()
     require_ignored()
     config = expected_config()
+    if args.live:
+        config = live_config(config)
     status = write_config(OUTPUT, config)
-    report = {"config": status, "contact": "disabled", "monitor": "disabled",
-              "cron": False, "routes": False, "remote_deployment": False}
+    report = {"config": status, "contact": "enabled" if args.live else "disabled", "monitor": "enabled" if args.live else "disabled",
+              "cron": args.live, "routes": args.live, "remote_deployment": False}
     if args.dry_run:
         report["wrangler_dry_run"] = dry_run(config)
     print(json.dumps(report, ensure_ascii=True))

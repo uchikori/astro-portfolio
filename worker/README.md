@@ -144,3 +144,11 @@ https://developers.cloudflare.com/d1/platform/pricing/
 https://support.smtp2go.com/hc/en-gb/articles/223087947-Free-Plan
 https://developers.cloudflare.com/workers/configuration/secrets/
 https://developers.cloudflare.com/workers/versions-and-deployments/deployment-management/
+
+## 現在の本番運用（2026-12-10 切替済み・上記の準備時点の記述に優先）
+
+www.uchiwa-design.net は Cloudflare Workers で公開中。`worker/wrangler.production.jsonc` は Git 除外の正式な公開設定（www のみ、フォーム/監視有効、15分 Cron、workers.dev/preview 無効）。以前の無効設定・切替 draft を公開に使用しない。復元用無効設定は private ops に保全する。
+
+記事・実績更新は Local で公開した後、移行 worktree で `python -B scripts/preflight-production.py --live --fresh` を実行する。公開せずに全検査と成果物 fingerprint を記録する。設定のみの検査は `python -B scripts/prepare-production-config.py --live --dry-run`。`--live` を付けない旧コマンドは現行設定との不一致で停止する。ビルド後に最新公開版・www custom domain・Cron・D1・secret 名を照合し、明示承認後に同一成果物を正式設定で deploy する。公開直後に HTTPS・全公開 URL・SEO・ZIP・フォーム設定を確認し、失敗時は適切な版への切り戻しを実施する。メールの追加テスト送信・自動再送はしない。
+
+保存方針は承認済み。対応完了後1年目安、月次手動確認、未対応/配送不明/業務上保持が必要なものを例外とする。配信受付と業務上対応完了は区別する。PC完全停止時の別端末確認と旧環境の廃止は別工程。旧Vercel・ロリポップは保持し、master/origin/master は変更しない。

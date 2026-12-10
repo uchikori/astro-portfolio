@@ -41,6 +41,21 @@ class ConfigTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.config()
 
+    def test_live_config_exact_scope_and_no_mutation(self):
+        disabled = self.config()
+        before = copy.deepcopy(disabled)
+        live = prepare.live_config(disabled)
+        self.assertEqual(disabled, before)
+        self.assertEqual(live["routes"], [{"pattern": "www.uchiwa-design.net", "custom_domain": True}])
+        self.assertEqual(live["triggers"], {"crons": ["*/15 * * * *"]})
+        self.assertEqual(live["vars"]["CONTACT_ENABLED"], "1")
+        self.assertEqual(live["vars"]["CONTACT_MONITOR_ENABLED"], "1")
+        self.assertIs(live["workers_dev"], False)
+        self.assertIs(live["preview_urls"], False)
+        self.assertEqual(live["d1_databases"], before["d1_databases"])
+        self.assertEqual(live["send_email"], before["send_email"])
+        self.assertFalse({"SMTP2GO_API_KEY", "TURNSTILE_SECRET"} & live["vars"].keys())
+
     def test_candidate_sitekey_rejected(self):
         self.turnstile["sitekey"] = self.candidate[1]
         with self.assertRaises(RuntimeError):
