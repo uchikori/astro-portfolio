@@ -43,5 +43,5 @@ with requests.Session() as s:
         result=r.json()
     except ValueError:
         raise SystemExit("Non-JSON response; inspect remote logs and D1, do not retry") from None
-    print("Expected monitor success",result=={"status":"sent","total":2"})
+    print("Expected monitor success",result=={"status":"sent","total":2})
     assert r.status_code==200 and result=={"status":"sent","total":2}
