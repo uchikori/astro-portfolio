@@ -9,6 +9,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+from ops_paths import wrangler_path
 import shutil
 import subprocess
 import tempfile
@@ -64,7 +65,7 @@ def main():
                     env.pop(key)
             with tempfile.TemporaryDirectory(prefix="cutover-dryrun-") as out:
                 r=subprocess.run([shutil.which("volta"),"run","--node","22.22.2","node",
-                    str(ROOT.parent/"wrangler-tooling/node_modules/wrangler/bin/wrangler.js"),
+                    str(wrangler_path(ROOT)),
                     "deploy","--config",str(path),"--dry-run","--outdir",out],
                     cwd=ROOT,env=env,capture_output=True,timeout=120)
                 if r.returncode:

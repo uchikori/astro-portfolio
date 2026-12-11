@@ -5,5 +5,10 @@
       "destination": "/web-tips/1582",
       "permanent": true
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "master": false
+    }
+  }
 }

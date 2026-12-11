@@ -2,9 +2,10 @@
 import json
 import time
 from pathlib import Path
+from ops_paths import ops_dir
 import requests
 ROOT=Path(__file__).resolve().parents[1]
-OPS=ROOT.parent/"local-cms-ops"
+OPS=ops_dir(ROOT)
 BASE="https://uchiwa-production-mail-qa.uchiwa-design.workers.dev"
 cfg=json.loads((ROOT/"worker/.wrangler/monitor-qa.jsonc").read_text(encoding="utf-8"))
 assert cfg["name"]=="uchiwa-production-mail-qa" and cfg["main"]=="../mail-monitor-qa.mjs"

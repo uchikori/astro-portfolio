@@ -1,6 +1,7 @@
 // Test the actual built contact page, with all HTTP traffic intercepted.
 // No external network, real Turnstile, D1 or SMTP calls.
-import { chromium } from "../../qa-tooling/node_modules/playwright/index.mjs";
+import { toolingUrl, privateRoot, opsDir } from "./ops-paths.mjs";
+const { chromium } = await import(toolingUrl("qa-tooling", "node_modules/playwright/index.mjs"));
 import { readFile } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
 import assert from "node:assert/strict";

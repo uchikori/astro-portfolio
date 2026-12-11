@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+from ops_paths import wrangler_path
 import shutil
 import subprocess
 import sys
@@ -142,7 +143,7 @@ def dry_run():
     if not (ROOT / "worker/production.mjs").is_file():
         raise RuntimeError("Separate production Worker entry is missing")
     volta = shutil.which("volta")
-    wrangler = ROOT.parent / "wrangler-tooling/node_modules/wrangler/bin/wrangler.js"
+    wrangler = wrangler_path(ROOT)
     if not volta or not wrangler.is_file():
         raise RuntimeError("Pinned local Volta/Wrangler tooling is missing")
     env = dict(os.environ, WRANGLER_SEND_METRICS="false")

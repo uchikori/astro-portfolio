@@ -1,6 +1,6 @@
 """Prepare a local, disabled production Worker configuration. Never deploy.
 
-Input files in ../local-cms-ops:
+Input files in the private backups/local-cms-ops directory:
   production-db.json: {"name": "uchiwa-contact-production", "uuid": "..."}
   production-turnstile.json: {"sitekey": "..."} (public site key only)
   verified-monitor-destination.json: {"from": "...", "to": "..."}
@@ -13,6 +13,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+from ops_paths import ops_dir, wrangler_path, require_release_branch
 import re
 import shutil
 import subprocess
@@ -21,7 +22,7 @@ import tempfile
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-OPS = ROOT.parent / "local-cms-ops"
+OPS = ops_dir(ROOT)
 OUTPUT = ROOT / "worker/wrangler.production.jsonc"
 CANDIDATE = ROOT / "worker/wrangler.candidate.jsonc"
 DB_NAME = "uchiwa-contact-production"
@@ -143,8 +144,7 @@ def live_config(disabled):
 
 def require_ignored():
     branch = subprocess.check_output(["git", "branch", "--show-current"], cwd=ROOT, text=True).strip()
-    if branch != "migration/local-wordpress":
-        raise RuntimeError("Run only in the isolated migration worktree")
+    require_release_branch(branch)
     relative = "worker/wrangler.production.jsonc"
     ignored = subprocess.run(["git", "check-ignore", "-q", "--", relative], cwd=ROOT)
     tracked = subprocess.run(["git", "ls-files", "--error-unmatch", "--", relative],
@@ -174,7 +174,7 @@ def dry_run(config):
     if not (ROOT / "worker/production.mjs").is_file():
         raise RuntimeError("Missing production Worker entry")
     volta = shutil.which("volta")
-    wrangler = ROOT.parent / "wrangler-tooling/node_modules/wrangler/bin/wrangler.js"
+    wrangler = wrangler_path(ROOT)
     if not volta or not wrangler.is_file():
         raise RuntimeError("Pinned local Volta/Wrangler tooling is missing")
     env = dict(os.environ, WRANGLER_SEND_METRICS="false")

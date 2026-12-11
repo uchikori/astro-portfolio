@@ -1,5 +1,19 @@
 # お問い合わせ・ダウンロード Worker（検証候補）
 
+## 現行運用（2026-12-11以降）
+
+正式な作業場所はリポジトリ直下の master ブランチです。移行用 worktree は検証・復旧用に保持します。Node.js は Volta の 22.22.2 を利用します。
+
+- Local で shin-pf を起動してから、記事編集・開発・静的生成を行います。公開済みサイトの閲覧には Local の起動は不要です。
+- 開発: `npm run dev:local`
+- 検証用生成: `npm run build:local`
+- 本番用生成: `npm run build:production-local`
+- 本番向け検証（デプロイなし）: コミット済みのクリーンな master で `python -B scripts/preflight-production.py --live --fresh`
+- Local 停止・取得失敗時は生成前または生成中に失敗として中止し、生成後は公開 CMS ID とサイトマップを照合します。失敗した出力は公開しないでください。
+- 非公開の運用資料・Wrangler・ブラウザー検証ツールは `backups/` 内に保持します。実際の Wrangler 設定、環境変数、認証情報、生成物は Git に含めません。
+- Vercel は旧環境として保全し、master の Git 更新による自動デプロイを無効化します。本番 Cloudflare の再公開は別の明示承認を要します。
+
+
 候補環境はBasic認証・noindex付きでデプロイ済み。2026-12-10に管理者通知・自動返信の実受信とD1保存を確認した。本番ドメイン、DNS、master、既存のCF7は変更しない。
 
 ## 構成

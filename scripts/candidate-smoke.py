@@ -5,6 +5,7 @@ import concurrent.futures
 import hashlib
 import json
 from pathlib import Path
+from ops_paths import ops_dir, private_root
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 import requests
@@ -13,8 +14,9 @@ BASE = "https://uchiwa-contact-candidate.uchiwa-design.workers.dev"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--contact-disabled", action="store_true", help="Expect contact/config HTTP 503 instead of 200")
 args = parser.parse_args()
+ROOT = Path(__file__).resolve().parents[1]
 root = Path("dist")
-auth_path = Path("../local-cms-ops/candidate-auth.json")
+auth_path = ops_dir(ROOT) / "candidate-auth.json"
 if not auth_path.is_file():
     auth_path = Path(".astro/candidate-auth.json")
 credentials = json.loads(auth_path.read_text(encoding="utf-8"))
@@ -88,5 +90,5 @@ for path in ["/"+asset,"/"+media]:
         check_response(r, 200)
         assert hashlib.sha256(r.content).digest() == hashlib.sha256((root/path.lstrip("/")).read_bytes()).digest()
 report["sample_assets"] = "PASS"
-Path("../local-cms-candidate-smoke.json").write_text(json.dumps(report, indent=2),encoding="utf-8")
+(private_root(ROOT) / "local-cms-candidate-smoke.json").write_text(json.dumps(report, indent=2),encoding="utf-8")
 print(json.dumps(report))

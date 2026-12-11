@@ -1,8 +1,9 @@
 // Read-only comparison of published pages and local Worker candidate.
-import { chromium } from "../../qa-tooling/node_modules/playwright/index.mjs";
+import { toolingUrl, privateRoot, opsDir } from "./ops-paths.mjs";
+const { chromium } = await import(toolingUrl("qa-tooling", "node_modules/playwright/index.mjs"));
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-const output=resolve("../local-cms-browser-qa");
+const output=resolve(privateRoot, "local-cms-browser-qa");
 await mkdir(output,{recursive:true});
 const origin="http://127.0.0.1:8790";
 const live="https://www.uchiwa-design.net";

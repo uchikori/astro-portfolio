@@ -1,9 +1,11 @@
 // Read-only candidate browser QA. Never submit a contact form or send analytics.
-import { chromium } from "../../qa-tooling/node_modules/playwright/index.mjs";
+import { toolingUrl, privateRoot, opsDir } from "./ops-paths.mjs";
+const { chromium } = await import(toolingUrl("qa-tooling", "node_modules/playwright/index.mjs"));
 import { readFile, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
+import { join } from "node:path";
 const BASE = "https://uchiwa-contact-candidate.uchiwa-design.workers.dev";
-const auth = JSON.parse(await readFile("../local-cms-ops/candidate-auth.json","utf8"));
+const auth = JSON.parse(await readFile(join(opsDir, "candidate-auth.json"),"utf8"));
 const html = await readFile("dist/web-tips/search/index.html","utf8");
 const marker = "const searchData = ";
 const start = html.indexOf(marker);
@@ -65,6 +67,6 @@ try{
  await ctx.close();
  assert.equal(report.blockedTracking.length,0,"candidate attempted tracking");
  assert.equal(report.blockedCMS.length,0,"candidate attempted CMS access");
- await writeFile("../local-cms-ops/candidate-feature-qa.json",JSON.stringify(report,null,2),"utf8");
+ await writeFile(join(opsDir, "candidate-feature-qa.json"),JSON.stringify(report,null,2),"utf8");
  console.log(JSON.stringify(report));
 }finally{await browser.close();}

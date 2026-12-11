@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { Miniflare, convertV4MiniflareOptions } from '../../wrangler-tooling/node_modules/miniflare/dist/src/index.js';
+import { toolingUrl } from "./ops-paths.mjs";
+const { Miniflare, convertV4MiniflareOptions } = await import(toolingUrl("wrangler-tooling", "node_modules/miniflare/dist/src/index.js"));
 const root=new URL('../',import.meta.url);
 const monitor=readFileSync(new URL('worker/contact-monitor.mjs',root),'utf8');
 const sqlParser = [

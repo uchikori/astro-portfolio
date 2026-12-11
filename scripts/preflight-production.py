@@ -6,12 +6,13 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+from ops_paths import ops_dir, require_release_branch
 import shutil
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-OPS = ROOT.parent / "local-cms-ops"
+OPS = ops_dir(ROOT)
 DIST = ROOT / "dist-production"
 MANIFEST = ROOT / ".astro/cms-downloads-production.json"
 
@@ -52,8 +53,7 @@ def main():
     parser.add_argument("--fresh",action="store_true",help="Rebuild from Local before verification")
     parser.add_argument("--live",action="store_true",help="Validate approved live configuration without deployment")
     args=parser.parse_args()
-    if git("branch","--show-current")!="migration/local-wordpress":
-        raise RuntimeError("Only the migration worktree is permitted")
+    require_release_branch(git("branch","--show-current"))
     if git("status","--porcelain"):
         raise RuntimeError("Review and commit changes before running")
     commit=git("rev-parse","HEAD")
@@ -100,7 +100,7 @@ def main():
         run(name,[*node,"npm","run","test:"+name])
     run("contact-ui",[*node,"node","scripts/test-contact-ui.mjs","--production"])
     run("monitor-runtime",[*node,"node","scripts/test-contact-monitor-runtime.mjs"])
-    for name in ("production-config","prepare-production-config","contact-resolution"):
+    for name in ("production-config","prepare-production-config","contact-resolution","cms-preflight"):
         run(name,[*py,"scripts/test-"+name+".py"])
     run("live-production-dry-run" if args.live else "disabled-production-dry-run",[*py,"scripts/prepare-production-config.py","--dry-run",*(["--live"] if args.live else [])])
     if git("rev-parse","HEAD")!=commit or git("status","--porcelain"):

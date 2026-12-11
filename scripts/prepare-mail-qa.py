@@ -5,11 +5,12 @@ import datetime as dt
 import json
 import os
 from pathlib import Path
+from ops_paths import ops_dir, require_release_branch
 import subprocess
 import uuid
 
 ROOT=Path(__file__).resolve().parents[1]
-OPS=ROOT.parent/"local-cms-ops"
+OPS=ops_dir(ROOT)
 OUT=ROOT/"worker/wrangler.mail-qa.jsonc"
 NAME="uchiwa-production-mail-qa"
 HOST=NAME+".uchiwa-design.workers.dev"
@@ -38,7 +39,7 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--raise-limit",action="store_true",help="Upgrade only the verified existing 1/day QA configuration to 10/day")
     args=parser.parse_args()
-    assert subprocess.check_output(["git","branch","--show-current"],cwd=ROOT,text=True).strip()=="migration/local-wordpress"
+    require_release_branch(subprocess.check_output(["git","branch","--show-current"],cwd=ROOT,text=True).strip())
     assert subprocess.run(["git","check-ignore","-q","worker/wrangler.mail-qa.jsonc"],cwd=ROOT).returncode==0
     assert not OUT.is_symlink()
     if OUT.exists():

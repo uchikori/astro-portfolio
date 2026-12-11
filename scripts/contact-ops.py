@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+from ops_paths import wrangler_path
 import shutil
 import subprocess
 import sys
@@ -10,7 +11,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "worker/wrangler.candidate.jsonc"
-WRANGLER = ROOT.parent / "wrangler-tooling/node_modules/wrangler/bin/wrangler.js"
+WRANGLER = wrangler_path(ROOT)
 FIELDS = "id, created_at, admin_state, reply_state"
 ISSUE = "(admin_state <> 'submitted' OR reply_state <> 'submitted')"
 QUERIES = {
@@ -52,7 +53,7 @@ def run_read(sql):
     if not volta or not WRANGLER.is_file():
         raise RuntimeError("Volta or isolated Wrangler missing")
     env = dict(os.environ, WRANGLER_SEND_METRICS="false")
-    result = subprocess.run([volta, "run", "--node", "22.22.2", "node", "../wrangler-tooling/node_modules/wrangler/bin/wrangler.js", "d1", "execute",
+    result = subprocess.run([volta, "run", "--node", "22.22.2", "node", str(wrangler_path(ROOT)), "d1", "execute",
                              "CONTACT_DB", "--remote", "--config", "worker/wrangler.candidate.jsonc", "--command", " ".join(sql.split()), "--json"],
                             cwd=ROOT, env=env, capture_output=True, encoding="utf-8", errors="strict", timeout=90)
     if result.returncode:

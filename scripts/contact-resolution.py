@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+from ops_paths import ops_dir, wrangler_path
 import shutil
 import subprocess
 import sys
@@ -131,7 +132,7 @@ def run_read(target, expected_database_id, command, receipt_id=None):
     sql = query(command, receipt_id)
     path, db_id = load_target(target, expected_database_id)
     volta = shutil.which("volta")
-    wrangler = ROOT.parent / "wrangler-tooling/node_modules/wrangler/bin/wrangler.js"
+    wrangler = wrangler_path(ROOT)
     if not volta or not wrangler.is_file():
         raise RuntimeError("Isolated Wrangler tooling missing")
     env = dict(os.environ, WRANGLER_SEND_METRICS="false")
@@ -183,7 +184,7 @@ def write_draft(target, database_id, event_id, content):
     # Windows ACLs are inherited: operator must restrict this directory to private access.
     if target not in TARGETS or (target == "candidate") != (database_id == CANDIDATE_ID):
         raise ValueError("Draft target mismatch")
-    base = ROOT.parent / "local-cms-ops" / "contact-resolution-drafts"
+    base = ops_dir(ROOT) / "contact-resolution-drafts"
     folder = base / target / canonical_uuid(database_id)
     if folder.resolve() != folder.absolute():
         raise RuntimeError("Draft directory contains a redirect or symlink")

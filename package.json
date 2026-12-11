@@ -6,9 +6,9 @@
     "dev": "cross-env astro dev --host",
     "dev:local": "cross-env WP_CMS_LOCAL=1 WORDPRESS_API_URL=http://shin-pf.local/graphql astro dev --host 127.0.0.1 --port 8000",
     "build": "astro build",
-    "build:local": "cross-env WP_CMS_LOCAL=1 WP_CMS_STATIC=1 WP_CMS_CANDIDATE=1 WP_CMS_PRODUCTION=0 WORDPRESS_API_URL=http://shin-pf.local/graphql astro build && npm run prepare:local",
+    "build:local": "python -B scripts/check-candidate-release.py --cms-only && cross-env WP_CMS_LOCAL=1 WP_CMS_STATIC=1 WP_CMS_CANDIDATE=1 WP_CMS_PRODUCTION=0 WORDPRESS_API_URL=http://shin-pf.local/graphql astro build && npm run prepare:local && python -B scripts/check-candidate-release.py --require-redirect",
     "prepare:local": "python scripts/prepare-static-cms.py dist --legacy-redirect",
-    "build:production-local": "cross-env WP_CMS_LOCAL=1 WP_CMS_STATIC=1 WP_CMS_CANDIDATE=0 WP_CMS_PRODUCTION=1 WORDPRESS_API_URL=http://shin-pf.local/graphql astro build && python scripts/prepare-static-cms.py dist-production --manifest .astro/cms-downloads-production.json --legacy-redirect",
+    "build:production-local": "python -B scripts/check-candidate-release.py --cms-only && cross-env WP_CMS_LOCAL=1 WP_CMS_STATIC=1 WP_CMS_CANDIDATE=0 WP_CMS_PRODUCTION=1 WORDPRESS_API_URL=http://shin-pf.local/graphql astro build && python scripts/prepare-static-cms.py dist-production --manifest .astro/cms-downloads-production.json --legacy-redirect && python -B scripts/check-candidate-release.py --require-redirect --production",
     "test:downloads": "node scripts/test-cms-downloads.mjs",
     "test:contact": "node --test scripts/test-contact.mjs",
     "test:local-preview": "node --test scripts/test-local-preview.mjs",
@@ -51,6 +51,6 @@
     "vite": "^7.2.4"
   },
   "volta": {
-    "node": "20.18.0"
+    "node": "22.22.2"
   }
 }

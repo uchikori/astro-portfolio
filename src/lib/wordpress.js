@@ -10,6 +10,7 @@ import {
  * API 未設定時は空結果を返し、設定済みなら WordPress から取得します。
  */
 const DEFAULT_PER_PAGE = 12;
+const strictLocalBuild = () => import.meta.env.WP_CMS_LOCAL === "1" && import.meta.env.WP_CMS_STATIC === "1";
 
 /**
  * API のベース URL を返します。
@@ -32,7 +33,9 @@ function getApiBaseUrl() {
  */
 export function isWordPressConfigured() {
   // API URL が取得できるかどうかで判定する
-  return Boolean(getApiBaseUrl());
+  const configured = Boolean(getApiBaseUrl());
+  if (!configured && strictLocalBuild()) throw new Error("Local WordPress API URL is missing");
+  return configured;
 }
 
 /**
@@ -174,6 +177,7 @@ async function wpGraphQLFetch(query, variables = {}, retries = 3) {
         method: "POST",
         headers,
         body: JSON.stringify({ query, variables }),
+        ...(strictLocalBuild() ? { signal: AbortSignal.timeout(30000), redirect: "error" } : {}),
       });
 
       // HTTP エラーは例外にする
@@ -191,6 +195,7 @@ async function wpGraphQLFetch(query, variables = {}, retries = 3) {
       }
 
       // data を返す
+      if (strictLocalBuild() && (!result.data || typeof result.data !== "object")) throw new Error("Invalid Local WordPress GraphQL response");
       return result.data;
     } catch (error) {
       if (attempt === retries - 1) {
@@ -210,10 +215,14 @@ async function fetchAllWithPagination(query, connectionName, variables = {}, fir
   let allNodes = [];
   let hasNextPage = true;
   let after = null;
+  const cursors = new Set();
 
   while (hasNextPage) {
     const data = await wpGraphQLFetch(query, { ...variables, first, after });
     const connection = data[connectionName];
+    if (strictLocalBuild() && (!Array.isArray(connection?.nodes) || typeof connection?.pageInfo?.hasNextPage !== "boolean")) {
+      throw new Error("Incomplete CMS collection: " + connectionName);
+    }
     
     if (connection?.nodes) {
       allNodes.push(...connection.nodes);
@@ -222,6 +231,10 @@ async function fetchAllWithPagination(query, connectionName, variables = {}, fir
     if (connection?.pageInfo) {
       hasNextPage = connection.pageInfo.hasNextPage;
       after = connection.pageInfo.endCursor;
+      if (strictLocalBuild() && hasNextPage) {
+        if (!after || cursors.has(after) || cursors.size >= 100) throw new Error("Invalid CMS pagination: " + connectionName);
+        cursors.add(after);
+      }
     } else {
       hasNextPage = false;
     }
@@ -456,6 +469,7 @@ export async function fetchWorks(options = {}) {
     // ページングした結果を返す
     return paginateWorks(works, page, perPage);
   } catch (error) {
+    if (strictLocalBuild()) throw error;
     console.error("[wordpress] GraphQL fetchWorks error:", error);
     return paginateWorks([], page, perPage);
   }
@@ -475,6 +489,7 @@ export async function fetchAllWorkIds() {
     const works = await fetchAllGraphQLWorks();
     return works.map((work) => work.id);
   } catch (error) {
+    if (strictLocalBuild()) throw error;
     console.error("[wordpress] GraphQL fetchAllWorkIds error:", error);
     return [];
   }
@@ -493,6 +508,7 @@ export async function fetchWorkById(id) {
     // WordPress から詳細を取得する
     return await fetchGraphQLWorkById(id);
   } catch (error) {
+    if (strictLocalBuild()) throw error;
     console.error("[wordpress] GraphQL fetchWorkById error:", error);
     return null;
   }
@@ -511,6 +527,7 @@ export async function fetchWorkCategories() {
     // WordPress からカテゴリーを取得する
     return await fetchGraphQLCategories();
   } catch (error) {
+    if (strictLocalBuild()) throw error;
     console.error("[wordpress] GraphQL fetchWorkCategories error:", error);
     return [];
   }
@@ -602,6 +619,7 @@ export async function fetchRelatedWorksByTags(workId, limit = 3) {
     const shuffled = relatedWorks.sort(() => Math.random() - 0.5);
     return shuffled.slice(0, limit);
   } catch (error) {
+    if (strictLocalBuild()) throw error;
     console.error("[wordpress] fetchRelatedWorksByTags error:", error);
     return [];
   }
@@ -890,6 +908,7 @@ export async function fetchBlogPosts(options = {}) {
     return paginateBlogPosts(posts, page, perPage);
     // エラーハンドリング
   } catch (error) {
+    if (strictLocalBuild()) throw error;
     console.error("[wordpress] GraphQL fetchBlogPosts error:", error);
     return paginateBlogPosts([], page, perPage);
   }
@@ -912,6 +931,7 @@ export async function fetchAllBlogIds() {
     return posts.map((post) => post.id);
     // エラーハンドリング
   } catch (error) {
+    if (strictLocalBuild()) throw error;
     console.error("[wordpress] GraphQL fetchAllBlogIds error:", error);
     return [];
   }
@@ -930,6 +950,7 @@ export async function fetchBlogPostById(id) {
   try {
     return await fetchGraphQLWebTipById(id);
   } catch (error) {
+    if (strictLocalBuild()) throw error;
     console.error("[wordpress] GraphQL fetchBlogPostById error:", error);
     return null;
   }
@@ -988,6 +1009,7 @@ export async function fetchAllBlogPostsWithContent() {
     const nodes = await fetchAllWithPagination(query, "allWebTips", {}, 100);
     return nodes.map(mapWebTips);
   } catch (error) {
+    if (strictLocalBuild()) throw error;
     console.error(
       "[wordpress] GraphQL fetchAllBlogPostsWithContent error:",
       error,
@@ -1007,9 +1029,9 @@ export async function fetchBlogCategories() {
   }
 
   try {
-    const classes = await fetchGraphQLAllClasses();
-    return buildWebTipsClasses(posts);
+    return await fetchAllGraphQLClasses();
   } catch (error) {
+    if (strictLocalBuild()) throw error;
     console.error("[wordpress] GraphQL fetchBlogCategories error:", error);
     return [];
   }
@@ -1028,6 +1050,7 @@ export async function fetchWebTipsClasses() {
     // WordPress からカテゴリーを取得する
     return await fetchAllGraphQLClasses();
   } catch (error) {
+    if (strictLocalBuild()) throw error;
     console.error("[wordpress] GraphQL fetchWebTipsClasses error:", error);
     return [];
   }
@@ -1072,6 +1095,7 @@ export async function fetchRelatedBlogPostsByTags(postId, limit = 3) {
     return sortPostsByDateDesc(relatedPosts).slice(0, limit);
     // エラーハンドリング
   } catch (error) {
+    if (strictLocalBuild()) throw error;
     console.error("[wordpress] fetchRelatedBlogPostsByTags error:", error);
     return [];
   }
@@ -1119,6 +1143,7 @@ export async function fetchAllBlogPosts() {
   try {
     return sortPostsByDateDesc(await fetchAllGraphQLBlogPosts());
   } catch (error) {
+    if (strictLocalBuild()) throw error;
     console.error("[wordpress] GraphQL fetchAllBlogPosts error:", error);
     return [];
   }
@@ -1135,6 +1160,7 @@ export async function fetchAllWorksRaw() {
   try {
     return await fetchAllGraphQLWorks();
   } catch (error) {
+    if (strictLocalBuild()) throw error;
     console.error("[wordpress] fetchAllWorksRaw error:", error);
     return [];
   }
@@ -1151,6 +1177,7 @@ export async function fetchAllBlogPostsRaw() {
   try {
     return await fetchAllGraphQLBlogPosts();
   } catch (error) {
+    if (strictLocalBuild()) throw error;
     console.error("[wordpress] fetchAllBlogPostsRaw error:", error);
     return [];
   }

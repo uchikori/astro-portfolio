@@ -7,16 +7,17 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+from ops_paths import ops_dir, wrangler_path, require_release_branch
 import re
 import shutil
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-OPS = ROOT.parent / "local-cms-ops"
+OPS = ops_dir(ROOT)
 CONFIG = ROOT / "worker/wrangler.candidate.jsonc"
 VOLTA = shutil.which("volta")
-WRANGLER = ["run", "--node", "22.22.2", "node", "../wrangler-tooling/node_modules/wrangler/bin/wrangler.js"]
+WRANGLER = ["run", "--node", "22.22.2", "node", str(wrangler_path(ROOT))]
 ENV = dict(os.environ, WRANGLER_SEND_METRICS="false")
 
 def load(name):
@@ -80,8 +81,7 @@ def main():
     if not VOLTA:
         raise RuntimeError("Volta missing")
     branch = subprocess.check_output(["git","branch","--show-current"], cwd=ROOT, text=True).strip()
-    if branch != "migration/local-wordpress":
-        raise RuntimeError("Run in the isolated migration worktree")
+    require_release_branch(branch)
     if args.deploy and subprocess.check_output(["git","status","--porcelain"], cwd=ROOT, text=True).strip():
         raise RuntimeError("Commit reviewed migration changes before deploying")
     guard()

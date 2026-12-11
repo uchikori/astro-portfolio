@@ -21,21 +21,28 @@ def public_ids():
         cursors = set()
         for _ in range(100):
             query = "query Audit($after: String) { " + field + "(first:100, after:$after) { pageInfo { hasNextPage endCursor } nodes { databaseId } } }"
-            response = session.post("http://shin-pf.local/graphql", json={"query":query,"variables":{"after":after}}, timeout=30, allow_redirects=False)
+            try:
+                response = session.post("http://shin-pf.local/graphql", json={"query":query,"variables":{"after":after}}, timeout=30, allow_redirects=False)
+            except requests.exceptions.RequestException:
+                raise RuntimeError("Local WordPress (shin-pf) is unavailable. Start the site in Local and retry.") from None
+            if response.status_code != 200:
+                raise RuntimeError("Local WordPress GraphQL returned HTTP " + str(response.status_code))
             response.raise_for_status()
             data = response.json()
             if data.get("errors") or not data.get("data", {}).get(field):
                 raise RuntimeError("Public GraphQL query failed")
             connection = data["data"][field]
+            if not isinstance(connection, dict) or not isinstance(connection.get("nodes"), list) or not isinstance(connection.get("pageInfo"), dict) or not isinstance(connection["pageInfo"].get("hasNextPage"), bool):
+                raise RuntimeError("Invalid CMS response")
             for node in connection["nodes"]:
                 id_ = node["databaseId"]
-                if not isinstance(id_, int) or id_ <= 0 or id_ in ids:
+                if type(id_) is not int or id_ <= 0 or id_ in ids:
                     raise RuntimeError("Invalid or duplicate CMS ID")
                 ids.add(id_)
             if not connection["pageInfo"]["hasNextPage"]:
                 break
             after = connection["pageInfo"]["endCursor"]
-            if not after or after in cursors:
+            if not isinstance(after, str) or not after or after in cursors:
                 raise RuntimeError("Invalid CMS pagination")
             cursors.add(after)
         else:
@@ -121,10 +128,13 @@ def inspect(ids, dist=DIST, production=False, require_redirect=False):
 if __name__ == "__main__":
     try:
         parser = argparse.ArgumentParser()
+        parser.add_argument("--cms-only", action="store_true", help="Check Local is running before changing build output")
         parser.add_argument("--production", action="store_true")
         parser.add_argument("--require-redirect", action="store_true")
         args = parser.parse_args()
-        print(json.dumps(inspect(public_ids(), ROOT/"dist-production" if args.production else DIST, args.production, args.require_redirect), ensure_ascii=True))
+        ids = public_ids()
+        report = {"published": {k: len(v) for k, v in ids.items()}} if args.cms_only else inspect(ids, ROOT/"dist-production" if args.production else DIST, args.production, args.require_redirect)
+        print(json.dumps(report, ensure_ascii=True))
     except Exception as exc:
         # Do not expose response bodies or private values.
         print("Release check failed: " + (str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__))
