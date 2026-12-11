@@ -4,7 +4,7 @@
 
 ### 旧環境の整理と復旧方針（2026-12-11）
 
-候補・メール検証用 Worker と D1 は削除済み。検証用 Turnstile と SMTP2GO API キーはユーザー方針により保持する。旧Vercel `astro-portfolio` は削除承認済みだが、本人による最終操作待ち。別Vercelプロジェクト `astro-wordpress` は対象外。正式運用はリポジトリ直下の master と本番 Cloudflare のみ。旧候補のリモート操作コマンドは再作成・再検証するまで利用不可。隔離試験と移行時の記録は保持する。
+候補・メール検証用 Worker と D1 は削除済み。検証用 Turnstile と SMTP2GO API キーはユーザー方針により保持する。旧Vercel `astro-portfolio` はユーザーによる削除後、プロジェクト一覧で不存在を確認済み。別Vercelプロジェクト `astro-wordpress` は保持。正式運用はリポジトリ直下の master と本番 Cloudflare のみ。旧候補のリモート操作コマンドは再作成・再検証するまで利用不可。隔離試験と移行時の記録は保持する。
 
 以下の旧環境・旧DNS切り戻しに関する記載は移行時点の履歴であり、現行手順ではない。ロリポップは解約済み。障害時は現在のD1スキーマと設定との互換性を確認し、Cloudflare内の検証済み版への切り戻し等を検討する。DNSを旧環境へ変更しない。既存バックアップは保持し、WordPressは手動で All-in-One WP Migration を利用する。詳細は [旧環境整理記録](../docs/legacy-environment-cleanup-20261211.md) を参照。
 
@@ -36,7 +36,7 @@ Thunderbirdの設定を読み取り、Gmail IMAP（993/TLS/OAuth2）、Gmail SMT
 - 本番向け検証（デプロイなし）: コミット済みのクリーンな master で `python -B scripts/preflight-production.py --live --fresh`
 - Local 停止・取得失敗時は生成前または生成中に失敗として中止し、生成後は公開 CMS ID とサイトマップを照合します。失敗した出力は公開しないでください。
 - 非公開の運用資料・Wrangler・ブラウザー検証ツールは `backups/` 内に保持します。実際の Wrangler 設定、環境変数、認証情報、生成物は Git に含めません。
-- 旧 Vercel は廃止対象で、master の Git 更新による自動デプロイは無効化済みです。本番 Cloudflare の再公開は別の明示承認を要します。
+- 旧 Vercel は廃止済みです。本番 Cloudflare の再公開は別の明示承認を要します。
 
 
 ---

@@ -44,7 +44,7 @@ GitHub への push はコードの保存であり、現在の Cloudflare 本番�
 
 ## 移行後の環境整理
 
-現行の公開先は Cloudflare の `uchiwa-site-production`、問い合わせ用 D1 は `uchiwa-contact-production` のみです。移行時の候補・メール検証 Worker と D1 は削除済みです。検証用 Turnstile と SMTP2GO API キーはユーザー方針により保持します。旧 Vercel の `astro-portfolio` は削除承認済みですが、管理画面での本人による確定操作が残っています。別プロジェクト `astro-wordpress` は対象外です。
+現行の公開先は Cloudflare の `uchiwa-site-production`、問い合わせ用 D1 は `uchiwa-contact-production` のみです。移行時の候補・メール検証 Worker と D1 は削除済みです。検証用 Turnstile と SMTP2GO API キーはユーザー方針により保持します。旧 Vercel の `astro-portfolio` は削除済みです。別プロジェクト `astro-wordpress` は保持しています。GitHub リポジトリは引き続き使用します。
 
 旧移行 worktree の生成物は整理済みです。日常運用はこのリポジトリ直下で行い、旧候補のリモート公開・操作コマンドを使用しないでください。隔離試験とソースは保持します。旧候補の非公開設定 `worker/wrangler.candidate.jsonc` は本番との識別子分離・秘密値混入検査で使用するため削除しないでください。WordPress のバックアップは All-in-One WP Migration で手動実施し、既存バックアップと非公開運用資料・開発ツールは保持します。詳細は [旧環境整理記録](docs/legacy-environment-cleanup-20261211.md) を参照。
 

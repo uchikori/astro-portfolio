@@ -51,3 +51,9 @@ Cloudflare管理画面上のWorkerは3件、WranglerのD1一覧は3件。各Work
 本番binding、D1一覧（本番1 DBのみ）、公開77ページ、ビルドID、問い合わせ公開設定、未対応1件、日次処理、MX・SPFを再確認した。結果正常。現行READMEとWorker運用記録に廃止済み環境と復旧方針を明記。延期中のPC完全停止試験、未確認のメール配送試験は別項目のままで、アプリ停止・追加送信は行っていない。
 
 本番生成ではVercelアダプターとVercel Analyticsを無効化している。旧候補のリモート環境は不要だが、ローカルの `worker/wrangler.candidate.jsonc` は `prepare-production-config.py` の識別子分離検査と `check-candidate-release.py` の秘密値混入検査に必要なため保持する。現行コード・設定・公開生成物は変更しない。
+
+## 旧環境廃止の完了確認
+
+ユーザーによる旧Vercel `astro-portfolio` の削除後、Vercelのプロジェクト一覧を再取得し、旧プロジェクトが存在せず、対象外の `astro-wordpress` が残っていることを確認した。GitHubリポジトリのremoteも変更なし。これで承認された旧環境・生成物の整理は完了。検証用TurnstileとSMTP2GO APIキーは保持方針のまま。
+
+削除後の本番回帰確認は全77ページ合格、配信版と本番binding一致、PC内と公開ビルドID一致、問い合わせ公開設定正常。D1は本番用1 DBのみ、未対応受付1件・期限到来0件・日次削除0件。権威DNSのMX 3件・SPF正常。本番の再公開・DNS変更・フォーム送信・メール送信は行っていない。PC完全停止試験、Thunderbird実送信、自動返信先での到着確認、SMTP2GO Activityの再照合は引き続き別の未確認項目。ロリポップ契約は解約済みで2027-01-10の利用期限後の確認は未実施。
