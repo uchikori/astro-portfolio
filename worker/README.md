@@ -152,3 +152,7 @@ www.uchiwa-design.net は Cloudflare Workers で公開中。`worker/wrangler.pro
 記事・実績更新は Local で公開した後、移行 worktree で `python -B scripts/preflight-production.py --live --fresh` を実行する。公開せずに全検査と成果物 fingerprint を記録する。設定のみの検査は `python -B scripts/prepare-production-config.py --live --dry-run`。`--live` を付けない旧コマンドは現行設定との不一致で停止する。ビルド後に最新公開版・www custom domain・Cron・D1・secret 名を照合し、明示承認後に同一成果物を正式設定で deploy する。公開直後に HTTPS・全公開 URL・SEO・ZIP・フォーム設定を確認し、失敗時は適切な版への切り戻しを実施する。メールの追加テスト送信・自動再送はしない。
 
 保存方針は承認済み。対応完了後1年目安、月次手動確認、未対応/配送不明/業務上保持が必要なものを例外とする。配信受付と業務上対応完了は区別する。PC完全停止時の別端末確認と旧環境の廃止は別工程。旧Vercel・ロリポップは保持し、master/origin/master は変更しない。
+
+### apex??????2026-12-11???
+
+apex?Cloudflare Single Redirects?www?301?????????????????A?192.0.2.0????????Worker???live config?www-only?????apex route???????Managed robots??Cloudflare??????????????????????????
