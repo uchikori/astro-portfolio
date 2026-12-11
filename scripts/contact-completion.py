@@ -24,7 +24,7 @@ def target():
     config = setup.guard.load_json(setup.OUTPUT)
     if config != setup.live_config(setup.expected_config()):
         raise RuntimeError("本番設定が一致しません。")
-    expected = json.loads((ops_dir(ROOT) / "production-db.json").read_text(encoding="utf-8"))
+    expected = setup.metadata(ops_dir(ROOT) / "production-db.json", {"name", "uuid"})
     load("contact-resolution").config_check("production", config, expected["uuid"])
     update = load("update-site")
     update.current(config)
