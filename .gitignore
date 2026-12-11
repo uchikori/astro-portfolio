@@ -1,7 +1,16 @@
 # build output
 dist/
+dist-production/
 # generated types
 .astro/
+.vercel/
+.wrangler/
+.dev.vars
+.dev.vars.*
+worker/wrangler.local.jsonc
+worker/wrangler.candidate.jsonc
+worker/wrangler.production.jsonc
+worker/wrangler.mail-qa.jsonc
 
 # dependencies
 node_modules/
@@ -19,6 +28,8 @@ pnpm-debug.log*
 
 # environment variables
 .env
+.env.local
+.env.*.local
 .env.production
 .env.example
 # macOS-specific files

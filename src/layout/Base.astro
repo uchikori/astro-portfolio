@@ -11,6 +11,11 @@ import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
 import LoadPP from "../components/webgl/LoadPP.astro";
 import Analytics from "@vercel/analytics/astro";
+const localCms = import.meta.env.WP_CMS_LOCAL === "1";
+const staticCms = import.meta.env.WP_CMS_STATIC === "1";
+const candidate = import.meta.env.WP_CMS_CANDIDATE === "1";
+const production = staticCms && import.meta.env.WP_CMS_PRODUCTION === "1" && !candidate;
+const trackingEnabled = !localCms || production;
 ---
 
 <html lang="ja">
@@ -19,6 +24,8 @@ import Analytics from "@vercel/analytics/astro";
     <link rel="icon" type="image/svg+xml" href="/favicon.png" />
     <meta name="viewport" content="width=device-width" />
     <meta name="generator" content={Astro.generator} />
+    {candidate && <meta name="uchiwa-environment" content="candidate" />}
+    {production && <meta name="uchiwa-environment" content="production" />}
     <script src="../scripts/index.js"></script>
     <link
       rel="preload"
@@ -36,8 +43,9 @@ import Analytics from "@vercel/analytics/astro";
     />
     <slot name="head" />
     <!-- Google Tag Manager -->
-    <script is:inline>
+    {trackingEnabled && <script is:inline>
       (function (w, d, s, l, i) {
+        if (w.location.hostname !== "www.uchiwa-design.net") return;
         w[l] = w[l] || [];
         w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
         var f = d.getElementsByTagName(s)[0],
@@ -47,27 +55,27 @@ import Analytics from "@vercel/analytics/astro";
         j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
         f.parentNode.insertBefore(j, f);
       })(window, document, "script", "dataLayer", "GTM-TXSC6XJ");
-    </script>
+    </script>}
     <!-- End Google Tag Manager -->
 
     <!-- Google Adsence -->
-    <script
+    {trackingEnabled && <script
       async
       src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3842486595943279"
-      crossorigin="anonymous"></script>
+      crossorigin="anonymous"></script>}
     <!-- End google Adsence -->
 
-    <Analytics />
+    {!localCms && <Analytics />}
   </head>
   <body class={bodyClass}>
     <!-- Google Tag Manager (noscript) -->
-    <noscript
+    {trackingEnabled && <noscript
       ><iframe
         src="https://www.googletagmanager.com/ns.html?id=GTM-TXSC6XJ"
         height="0"
         width="0"
         style="display:none;visibility:hidden"></iframe></noscript
-    >
+    >}
     <!-- End Google Tag Manager (noscript) -->
     <Loader />
     <div id="globalContainer">

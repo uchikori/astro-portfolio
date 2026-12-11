@@ -1,0 +1,32 @@
+// TEMPLATE ONLY. Copy to a separate candidate config, replace placeholders and review before deployment.
+{
+  "name": "uchiwa-contact-candidate",
+  "main": "index.mjs",
+  "compatibility_date": "2026-12-10",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "../dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*", "/preview", "/preview/*", "/cms-media/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "CONTACT_DB",
+      "database_name": "uchiwa-contact-candidate",
+      "database_id": "REPLACE_WITH_CANDIDATE_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "CONTACT_ENABLED": "0",
+    "CONTACT_HOSTNAME": "REPLACE_WITH_CANDIDATE_HOSTNAME",
+    "CONTACT_FROM": "REPLACE_WITH_VERIFIED_SENDER",
+    "CONTACT_TO": "REPLACE_WITH_TEST_RECIPIENT",
+    "CONTACT_REPLY_TO": "REPLACE_WITH_REPLY_ADDRESS",
+    "CONTACT_DAILY_LIMIT": "10",
+    "TURNSTILE_SITEKEY": "REPLACE_WITH_CANDIDATE_SITEKEY"
+  }
+  // TURNSTILE_SECRET and SMTP2GO_API_KEY: configure as Worker secrets, never here.
+}

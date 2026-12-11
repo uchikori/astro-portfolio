@@ -9,17 +9,43 @@ import vercel from "@astrojs/vercel";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const env = loadEnv(process.env.NODE_ENV, __dirname, "CF_");
+const localCms = process.env.WP_CMS_LOCAL === "1";
+const staticCms = localCms && process.env.WP_CMS_STATIC === "1";
+const productionCms = staticCms && process.env.WP_CMS_PRODUCTION === "1";
+const candidateCms = staticCms && process.env.WP_CMS_CANDIDATE === "1";
+if (staticCms && productionCms === candidateCms) {
+  throw new Error("Choose exactly one explicit static CMS target");
+}
+
+// The public candidate must never contain the local draft-preview server.
+const localPreviewOnlyRoutes = {
+  name: "local-cms-static-preview-guard",
+  hooks: {
+    "astro:route:setup": ({ route }) => {
+      if (["src/pages/preview.astro", "src/pages/api/preview-data.js"].includes(route.component)) {
+        route.prerender = true;
+      }
+    },
+  },
+};
+
+if (localCms && process.env.VERCEL) {
+  throw new Error("Local WordPress mode is for local verification only.");
+}
 
 // https://astro.build/config
 export default defineConfig({
-  site: env.CF_PAGES_URL || "https://www.uchiwa-design.net",
+  site: localCms
+    ? "https://www.uchiwa-design.net"
+    : env.CF_PAGES_URL || "https://www.uchiwa-design.net",
   trailingSlash: "always",
   // Astroの標準設定（出力先など）
-  outDir: "./dist",
+  outDir: productionCms ? "./dist-production" : "./dist",
   publicDir: "./public",
-  adapter: vercel(),
+  ...(localCms ? { cacheDir: "./.astro/cms-cache" } : {}),
+  adapter: staticCms ? undefined : vercel(),
   image: {
-    domains: ["shin-pf.uchiwa-design.net"],
+    domains: localCms ? ["shin-pf.local"] : ["shin-pf.uchiwa-design.net"],
     // remotePatterns: [
     //   {
     //     protocol: "https",
@@ -28,12 +54,15 @@ export default defineConfig({
     // ],
   },
   server: {
-    host: true,
+    host: localCms ? "127.0.0.1" : true,
   },
-  integrations: [sitemap()],
+  integrations: staticCms
+    ? [localPreviewOnlyRoutes, sitemap({ filter: (url) => !["/preview/", "/api/preview-data", "/api/preview-data/"].includes(new URL(url).pathname) })]
+    : [sitemap()],
 
   // Vite固有の設定はこちらに記述します
   vite: {
+    ...(localCms ? { cacheDir: path.resolve(__dirname, ".astro/vite-local-cms") } : {}),
     plugins: [
       glslify({
         compress(code) {
@@ -77,7 +106,8 @@ export default defineConfig({
       ],
     },
     server: {
-      host: true,
+      host: localCms ? "127.0.0.1" : true,
+      ...(localCms ? { strictPort: true } : {}),
     },
   },
 });

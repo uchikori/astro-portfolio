@@ -4,7 +4,17 @@
   "version": "0.0.1",
   "scripts": {
     "dev": "cross-env astro dev --host",
+    "dev:local": "cross-env WP_CMS_LOCAL=1 WORDPRESS_API_URL=http://shin-pf.local/graphql astro dev --host 127.0.0.1 --port 8000",
     "build": "astro build",
+    "build:local": "cross-env WP_CMS_LOCAL=1 WP_CMS_STATIC=1 WP_CMS_CANDIDATE=1 WP_CMS_PRODUCTION=0 WORDPRESS_API_URL=http://shin-pf.local/graphql astro build && npm run prepare:local",
+    "prepare:local": "python scripts/prepare-static-cms.py dist --legacy-redirect",
+    "build:production-local": "cross-env WP_CMS_LOCAL=1 WP_CMS_STATIC=1 WP_CMS_CANDIDATE=0 WP_CMS_PRODUCTION=1 WORDPRESS_API_URL=http://shin-pf.local/graphql astro build && python scripts/prepare-static-cms.py dist-production --manifest .astro/cms-downloads-production.json --legacy-redirect",
+    "test:downloads": "node scripts/test-cms-downloads.mjs",
+    "test:contact": "node --test scripts/test-contact.mjs",
+    "test:local-preview": "node --test scripts/test-local-preview.mjs",
+    "test:site-routing": "node --test scripts/test-site-routing.mjs",
+    "test:analytics-ranking": "node --test scripts/test-analytics-ranking.mjs",
+    "test:contact-monitor": "node --test scripts/test-contact-monitor.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },

@@ -29,17 +29,35 @@ import { getImage } from "astro:assets";
 import { Markup } from "astro-remote";
 import OptimizedImage from "../components/blog/OptimizedImage.astro";
 import { parse } from "ultrahtml";
+import { readLocalPreview, privateHeaders } from "../lib/local-preview.mjs";
 
 // サーバーサイドレンダリングを指定することで、動的なAPI通信を可能にする
 export const prerender = false;
+
+if (import.meta.env.WP_CMS_STATIC === "1") {
+  return new Response("Not found", { status: 404, headers: { "X-Robots-Tag": "noindex" } });
+}
 
 // URLから記事IDを取得
 const id = Astro.url.searchParams.get("id");
 
 let post = null;
+const localCms = import.meta.env.WP_CMS_LOCAL === "1";
+let previewError = "";
 
 //IDが取得出来たら
-if (id) {
+if (localCms) {
+  for (const [name, value] of Object.entries(privateHeaders)) Astro.response.headers.set(name, value);
+  const result = await readLocalPreview(Astro.url);
+  if (result.status === 200) {
+    post = result.data;
+  } else {
+    Astro.response.status = result.status;
+    previewError = result.status === 503
+      ? "Local WordPressとの接続を確認してください。"
+      : "プレビューの有効期限切れ、または権限がありません。WordPressの編集画面からもう一度プレビューを開いてください。";
+  }
+} else if (id) {
   try {
     // IDをAPIに渡し、記事データを取得
     const response = await fetch(
@@ -224,7 +242,7 @@ if (ogpImageUrl) {
           ) : (
             <div class="bl_blogDetailLayout">
               <p>
-                プレビューIDが指定されていないか、データの取得に失敗しました。
+                {previewError || "プレビューIDが指定されていないか、データの取得に失敗しました。"}
               </p>
             </div>
           )

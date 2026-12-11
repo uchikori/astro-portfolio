@@ -4,9 +4,13 @@ import PageWrapper from "../../layout/PageWrapper.astro";
 import PageHeader from "../../layout/PageHeader.astro";
 import BlogLayout from "../../components/blog/BlogLayout.astro";
 import CircleImage from "../../components/webgl/CircleImage.astro";
-import { fetchAllBlogPosts, fetchWebTipsClasses } from "../../lib/wordpress";
+import { fetchAllBlogPosts, fetchAllBlogPostsWithContent, sortPostsByDateDesc, fetchWebTipsClasses } from "../../lib/wordpress";
 
-const allPosts = await fetchAllBlogPosts();
+// The list-only query omits content. Keep the legacy mode intact, but index
+// public article text in the new local-CMS build as the UI intends.
+const allPosts = import.meta.env.WP_CMS_LOCAL === "1"
+  ? sortPostsByDateDesc(await fetchAllBlogPostsWithContent())
+  : await fetchAllBlogPosts();
 const categories = await fetchWebTipsClasses();
 
 const stripHtml = (html: string) =>
