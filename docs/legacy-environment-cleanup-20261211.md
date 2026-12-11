@@ -31,3 +31,15 @@ Cloudflare管理画面上のWorkerは3件、WranglerのD1一覧は3件。各Work
 - 権威DNSのCloudflare Email Routing用MX 3件を確認。
 
 クラウド削除と旧生成物の削除は未実施。SMTP2GO Activity・Thunderbirdの新規実送信・自動返信の相手先到着は引き続き未確認。PC完全停止試験は延期のまま。
+
+## ユーザー承認後の削除結果（同日追記）
+
+旧Vercel、Cloudflare検証環境、旧ローカル生成物の削除承認を取得。上記の未実施記録は事前調査時点のもの。
+
+- 旧worktree内の `dist`、`dist-production`、`.astro/cms-cache` の3ディレクトリのみ削除。削除前にパス、Git未追跡状態、再解析ポイントがないこと、前回調査時の容量との一致、旧worktreeを参照する対象プロセスがないことを確認。合計56,441ファイル、3,437,411,982 bytes。現行rootの `node_modules` とそのジャンクション、現行公開成果物、manifest、旧実設定、既存バックアップは保持。
+- `uchiwa-contact-candidate` と `uchiwa-production-mail-qa` のWorkerを、対象名のみを記載した一時設定で削除。両環境で別個のD1 bindingを確認し、dry-run成功後、依存を無視する `--force` は使用せず削除。各Workerのdeployment取得が不存在（Cloudflare error 10007）となることを確認。
+- 上記2つの専用D1も名前とUUIDを再照合して削除。検証用受付は合計6件。本番D1は削除せず、各削除後の一覧を照合し、最終的に `uchiwa-contact-production` のみ残ることを確認。旧candidate/QAのリモート運用CLIは当該リソースを再作成しない限り使用できない。ソースと隔離試験は保持。
+- Vercel `astro-portfolio` は正式な削除確認画面へのリンク取得まで。Vercelがユーザー本人による最終確認を要求しているため、未削除。`astro-wordpress` は対象外、GitHubリポジトリは保持。
+- TurnstileウィジェットやSMTP2GO APIキーの個別削除・失効は未実施。共有依存の誤切断を避けるため、対象が確定するまで保持。Email Routing、DNS、ドメイン契約、現行本番設定は変更していない。
+
+削除後の回帰確認：現行Worker配信版・本番binding一致、公開77/77ページ・ビルドID・問い合わせ設定正常、現行ローカル資産保持、本番D1未対応1件・期限到来0件・日次削除0件、権威DNSのMX 3件とSPF一致。再デプロイ・実メール送信・フォーム送信はしていない。
