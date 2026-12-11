@@ -42,6 +42,12 @@ Local 停止中、CMS 取得失敗、Git の未コミット変更、設定不一
 作業記録は Git 対象外の `backups/local-cms-ops/` に保存する。認証情報と非公開設定は Git に含めない。
 GitHub への push はコードの保存であり、現在の Cloudflare 本番への公開とは別操作。
 
+## 移行後の環境整理
+
+現行の公開先は Cloudflare の `uchiwa-site-production`、問い合わせ用 D1 は `uchiwa-contact-production` のみです。移行時の候補・メール検証 Worker と D1 は削除済みです。検証用 Turnstile と SMTP2GO API キーはユーザー方針により保持します。旧 Vercel の `astro-portfolio` は削除承認済みですが、管理画面での本人による確定操作が残っています。別プロジェクト `astro-wordpress` は対象外です。
+
+旧移行 worktree の生成物は整理済みです。日常運用はこのリポジトリ直下で行い、旧候補のリモート公開・操作コマンドを使用しないでください。隔離試験とソースは保持します。旧候補の非公開設定 `worker/wrangler.candidate.jsonc` は本番との識別子分離・秘密値混入検査で使用するため削除しないでください。WordPress のバックアップは All-in-One WP Migration で手動実施し、既存バックアップと非公開運用資料・開発ツールは保持します。詳細は [旧環境整理記録](docs/legacy-environment-cleanup-20261211.md) を参照。
+
 ## 問い合わせの対応完了・自動削除
 
 対応が終わったら `contact-completion.cmd` をダブルクリックし、受付IDを選んで対応完了を記録します。メールの X-Contact-Reference ヘッダー（UUID 部分）と受付日時で照合してください。Local の起動は不要です。誤って完了した場合は「対応再開」で取り消せます。
@@ -56,4 +62,5 @@ GitHub への push はコードの保存であり、現在の Cloudflare 本番�
 公開後検証に失敗した場合は、記録にある更新前バージョンを確認し、必要な場合だけ管理画面の Deployments で切り戻す。
 データベースの内容はバージョン切り戻しでは復元されない。自動再送・自動切り戻しはしない。
 バージョン切り替えは DNS、独自ドメイン、Cron、D1 の migration、メール送信設定を変更する作業ではない。
+旧VercelやロリポップへのDNS切り戻しは現行の復旧手順ではありません。旧Worker版のコードと現在のD1スキーマ・設定の互換性を確認してから、Cloudflare内での復旧を検討してください。
 詳細は [Worker の運用記録](worker/README.md) を参照。

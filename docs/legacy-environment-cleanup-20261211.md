@@ -43,3 +43,11 @@ Cloudflare管理画面上のWorkerは3件、WranglerのD1一覧は3件。各Work
 - TurnstileウィジェットやSMTP2GO APIキーの個別削除・失効は未実施。共有依存の誤切断を避けるため、対象が確定するまで保持。Email Routing、DNS、ドメイン契約、現行本番設定は変更していない。
 
 削除後の回帰確認：現行Worker配信版・本番binding一致、公開77/77ページ・ビルドID・問い合わせ設定正常、現行ローカル資産保持、本番D1未対応1件・期限到来0件・日次削除0件、権威DNSのMX 3件とSPF一致。再デプロイ・実メール送信・フォーム送信はしていない。
+
+## 最終保持方針（同日追記）
+
+ユーザー指示により、検証用TurnstileとSMTP2GO APIキーは削除せず保持する。この項目を残作業から除外する。旧検証WorkerとD1は削除済みのまま維持し、再作成しない。Vercelのプロジェクト一覧を再確認し、旧 `astro-portfolio` は残存。本人による削除確定が唯一の未完了の旧クラウド廃止操作である。`astro-wordpress` は対象外。
+
+本番binding、D1一覧（本番1 DBのみ）、公開77ページ、ビルドID、問い合わせ公開設定、未対応1件、日次処理、MX・SPFを再確認した。結果正常。現行READMEとWorker運用記録に廃止済み環境と復旧方針を明記。延期中のPC完全停止試験、未確認のメール配送試験は別項目のままで、アプリ停止・追加送信は行っていない。
+
+本番生成ではVercelアダプターとVercel Analyticsを無効化している。旧候補のリモート環境は不要だが、ローカルの `worker/wrangler.candidate.jsonc` は `prepare-production-config.py` の識別子分離検査と `check-candidate-release.py` の秘密値混入検査に必要なため保持する。現行コード・設定・公開生成物は変更しない。
