@@ -100,7 +100,7 @@ def main():
         run(name,[*node,"npm","run","test:"+name])
     run("contact-ui",[*node,"node","scripts/test-contact-ui.mjs","--production"])
     run("monitor-runtime",[*node,"node","scripts/test-contact-monitor-runtime.mjs"])
-    for name in ("production-config","prepare-production-config","contact-resolution","cms-preflight"):
+    for name in ("production-config","prepare-production-config","contact-resolution","cms-preflight","update-site"):
         run(name,[*py,"scripts/test-"+name+".py"])
     run("live-production-dry-run" if args.live else "disabled-production-dry-run",[*py,"scripts/prepare-production-config.py","--dry-run",*(["--live"] if args.live else [])])
     if git("rev-parse","HEAD")!=commit or git("status","--porcelain"):
