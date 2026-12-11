@@ -6,6 +6,10 @@ dist/
 # dependencies
 node_modules/
 
+# Private WordPress migration backups (database and media)
+/backups/
+*.wpress
+
 # logs
 npm-debug.log*
 yarn-debug.log*
