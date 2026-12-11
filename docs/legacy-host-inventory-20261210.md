@@ -36,3 +36,10 @@
 4. 旧CMS、既存Vercel、本番URL、メディア、フォーム、メール、必要な別サービスのバックアップと切り戻し手順を確認し、本番切替後の安定運用・旧環境停止試験・依存解消を確認してから契約解約を個別承認する。
 
 本書は2026-12-10の観測結果。DNSやサービス状態は将来変わり得るため、切替・解約直前に再照合する。今回はDNS、本番Worker、ロリポップ契約・管理画面、旧CMS、メール設定、Gitの履歴を変更していない。
+
+## 2026-12-11 再確認・解約前の次工程
+
+- wwwは新Cloudflare本番（HTTPS 200、production markerあり）。apexのHTTP/HTTPSは旧Apacheの301でwwwへ転送。実記事パスとクエリも保持されることを確認。apexは依然として旧転送基盤依存であり、wwwの移行だけで廃止可能とはならない。
+- unitygameのHTTPSルート200（Unity WebGL Player | RollBallUnityChan）、nakamura-devは403、旧CMS shin-pfは今回403（前日200）。403はデータ消失・利用終了の証明ではない。旧CMSはバックアップとロールバック依存を引き続き保護する。
+- apex移行案（未実行・個別承認待ち）：公式Cloudflare Single Redirectsのroot-to-www例に従い、完全一致条件 `http.host eq "uchiwa-design.net"`、転送先 `concat("https://www.uchiwa-design.net", http.request.uri.path)`、クエリ保持、最終301。旧apex A/TTL/proxyとルール順序、TLS、無料枠を確認・保存し、apexのみに適用する。公式仕様上、対象DNSのproxyが必要。既存apexのWeb以外への依存（メールのMX先・FTP等）を確認してから、テスト時302、HTTP/HTTPSと複数パス/クエリ確認後301にする。異常時は当該ルールのみ無効化し、旧apexのA/TTL/proxyを復元。www・MX/TXT・他サブドメインは変更しない。参考 https://developers.cloudflare.com/rules/url-forwarding/examples/redirect-root-to-www/ および https://developers.cloudflare.com/rules/url-forwarding/single-redirects/settings/ 。
+- 契約全量棚卸しを先行する。公式ユーザー専用ページ https://user.lolipop.jp/ を開いたがログイン画面のため管理画面未確認。ユーザー自身によるログインが必要。閲覧のみで契約の更新日・解約期限・ドメイン維持費への影響、独自ドメイン/サブドメイン/公開フォルダ、DB、FTP、メールボックス/転送/メーリングリスト/メールマガジン、Cronとバックアップを確認する。個別のパスワードや秘密値は取得・表示・記録しない。公式メニュー https://lolipop.jp/manual/user/menu/ 。
