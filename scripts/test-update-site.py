@@ -91,6 +91,39 @@ class UpdateTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Unexpected sitemap"):
             update.paths_from_xml(data)
 
+    def test_same_git_different_build_not_equal(self):
+        a = {"build_id": OLD, "built_at": "2026-12-11T08:00:00Z"}
+        b = {"build_id": NEW, "built_at": "2026-12-11T08:00:00Z"}
+        self.assertTrue(update.stamp_matches(a, a.copy()))
+        self.assertFalse(update.stamp_matches(a, b))
+        self.assertFalse(update.stamp_matches(a, None))
+
+    def test_public_stamp_legacy(self):
+        with patch.object(update, "get", return_value=Mock(status_code=404)):
+            self.assertIsNone(update.public_stamp())
+
+    def test_public_page_mismatch_rejected(self):
+        info = {"build_id": NEW, "built_at": "2026-12-11T08:00:00Z"}
+        config = {"vars": {"TURNSTILE_SITEKEY": "test"}}
+        xml = b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://www.uchiwa-design.net/</loc></url></urlset>'
+        def get(path, fresh=False):
+            if path == "/sitemap-0.xml":
+                return Mock(status_code=200, content=xml)
+            if path == "/api/contact/config":
+                return Mock(status_code=200, json=Mock(return_value={"sitekey": "test"}))
+            html = '<meta name="uchiwa-environment" content="production">' + update.meta_bytes({"build_id": OLD, "built_at": info["built_at"]}).decode()
+            return Mock(status_code=200, headers={"server": "cloudflare"}, text=html, content=html.encode())
+        with patch.object(update, "get", side_effect=get), patch.object(update, "public_stamp", return_value=info):
+            with self.assertRaisesRegex(RuntimeError, "Published page build ID differs"):
+                update.smoke(config, {"/"}, info)
+
+    def test_public_marker_mismatch_rejected(self):
+        info = {"build_id": NEW, "built_at": "2026-12-11T08:00:00Z"}
+        xml = b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://www.uchiwa-design.net/</loc></url></urlset>'
+        with patch.object(update, "get", return_value=Mock(status_code=200, content=xml)), patch.object(update, "public_stamp", return_value=None):
+            with self.assertRaisesRegex(RuntimeError, "Public build ID"):
+                update.smoke({}, {"/"}, info)
+
 
 if __name__ == "__main__":
     unittest.main()

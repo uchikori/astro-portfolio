@@ -14,6 +14,16 @@ Local WordPress を CMS として、Astro で静的サイトを生成し、Cloud
 検証だけ行いたい場合は `site-verify.cmd` をダブルクリックする。アップロード・公開・メール送信は行わない。
 確認画面で別の文字を入力すれば中止できる。公開まで WordPress の編集や別のビルドを並行して行わない。
 
+### 進捗率と公開状態
+
+`site-update.cmd` と `site-verify.cmd` は工程の目安を % とバーで表示します。画像生成は Astro の実処理件数も表示し、公開後はページ照合件数を表示します。% は所要時間やアップロード転送量の予測ではありません。確認待ちや長い処理中は進捗率が止まることがあります。
+
+本番向けの新しいビルドは固有のビルド ID と生成日時を持ち、公開後に全サイトマップ掲載ページで ID の一致を検査します。公開完了時に 100% と配信版 ID・ビルド日時を表示します。検証だけのモードでは「検証完了（公開なし）」と表示します。
+
+`site-status.cmd` をダブルクリックすると、Local を起動せずに PC 内の最終ビルドと本番のビルド日時・ID、Cloudflare の配信中バージョンを比較できます。本番への初回の新方式公開までは「判定不可」と表示されます。WordPress の編集が未ビルドであるかどうかは判定しません。
+本番側の識別情報は [build-info.json](https://www.uchiwa-design.net/build-info.json) でも確認できます（新方式で公開後）。
+Cloudflare 管理画面では **Workers & Pages → uchiwa-site-production → Deployments** で配信中の 100% バージョンと日時を確認できます。アップロードだけで公開したことにはなりません。
+
 ## コマンドで実行する場合
 
 Windows のターミナルでリポジトリ直下の master から実行する。Node.js は Volta で 22.22.2 に固定。
@@ -26,6 +36,7 @@ Windows のターミナルでリポジトリ直下の master から実行する�
 | `python -B scripts/update-site.py` | 本番用の新規生成・全検証。公開しない |
 | `python -B scripts/update-site.py --publish` | 新規生成・全検証と対話式公開 |
 | `python -B scripts/update-site.py --verify-existing` | 既存成果物の検査。公開不可 |
+| `python -B scripts/update-site.py --status` | PC と本番のビルドID照合。生成・公開なし |
 
 Local 停止中、CMS 取得失敗、Git の未コミット変更、設定不一致、検証失敗時には公開を中止する。
 作業記録は Git 対象外の `backups/local-cms-ops/` に保存する。認証情報と非公開設定は Git に含めない。

@@ -18,6 +18,8 @@ from urllib.parse import urlsplit
 
 import requests
 from ops_paths import ops_dir, wrangler_path
+from build_stamp import NAME as STAMP_NAME, validate as validate_stamp, read as read_stamp, meta_bytes
+from release_progress import show
 
 ROOT = Path(__file__).resolve().parents[1]
 OPS = ops_dir(ROOT)
@@ -132,30 +134,80 @@ def paths_from_xml(content):
     return paths
 
 
-def get(path):
+def get(path, fresh=False):
     # GET only. No form submit, analytics browser, cookies, or email.
     with requests.Session() as session:
         session.trust_env = False
-        return session.get(HOST + path, timeout=20, allow_redirects=False,
+        suffix = ("&" if "?" in path else "?") + "_build_check=" + uuid.uuid4().hex if fresh else ""
+        return session.get(HOST + path + suffix, timeout=20, allow_redirects=False,
                            headers={"Cache-Control": "no-cache"})
 
 
-def smoke(config, expected_paths=None):
-    response = get("/sitemap-0.xml")
+def public_stamp():
+    response = get("/" + STAMP_NAME, fresh=True)
+    if response.status_code == 404:
+        return None
+    require(response.status_code == 200, "Public build information unavailable.")
+    return validate_stamp(response.json())
+
+
+def stamp_matches(local, public):
+    return local is not None and public is not None and local == public
+
+
+def format_date(info):
+    date = dt.datetime.fromisoformat(info["built_at"].replace("Z", "+00:00"))
+    return date.astimezone(dt.timezone(dt.timedelta(hours=9))).strftime("%Y/%m/%d %H:%M:%S JST")
+
+
+def status():
+    # Read-only; deliberately independent of Local and the Git working tree.
+    deployments = wrangler("deployments", "list", "--json", json_output=True)
+    print("Cloudflare の現在の配信バージョン:", active_version(deployments), flush=True)
+    local = read_stamp(DIST) if (DIST / STAMP_NAME).is_file() else None
+    public = public_stamp()
+    for label, info in (("PC内の最終ビルド", local), ("本番サイトのビルド", public)):
+        print(label + ":", format_date(info) + " / " + info["build_id"] if info else "識別情報なし", flush=True)
+    if stamp_matches(local, public):
+        home = get("/", fresh=True)
+        require(home.status_code == 200 and meta_bytes(local) in home.content,
+                "Public home page does not match its build information.")
+        print("一致：PC内のビルドと本番の識別情報・トップページは同一です。", flush=True)
+        print("未ビルドの WordPress 編集内容までは比較しません。", flush=True)
+        return
+    if not local or not public:
+        print("判定不可：識別情報がないため、同一ビルドとは確認できません。", flush=True)
+    else:
+        print("不一致：PC内のビルドと本番は異なる版です。", flush=True)
+    print("この確認は未ビルドの WordPress 編集内容までは比較しません。", flush=True)
+    raise SystemExit(2)
+
+
+def smoke(config, expected_paths=None, expected_build=None, display=False):
+    response = get("/sitemap-0.xml", fresh=expected_build is not None)
     require(response.status_code == 200, "Public sitemap unavailable.")
     paths = paths_from_xml(response.content)
     if expected_paths is not None:
         require(paths == expected_paths, "Published sitemap differs from verified build.")
+    if expected_build is not None:
+        require(stamp_matches(expected_build, public_stamp()), "Public build ID does not match the verified build.")
+    tag = meta_bytes(expected_build) if expected_build is not None else None
     api = get("/api/contact/config")
     require(api.status_code == 200 and api.json().get("sitekey") == config["vars"]["TURNSTILE_SITEKEY"],
             "Public contact config differs.")
     def check(path):
-        r = get(path)
+        r = get(path, fresh=expected_build is not None)
         require(r.status_code == 200 and r.headers.get("server", "").lower() == "cloudflare" and
                 'name="uchiwa-environment" content="production"' in r.text,
                 "Public page check failed: " + path)
+        if tag is not None:
+            require(tag in r.content, "Published page build ID differs: " + path)
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
-        list(pool.map(check, sorted(paths)))
+        jobs = [pool.submit(check, path) for path in sorted(paths)]
+        for done, job in enumerate(concurrent.futures.as_completed(jobs), 1):
+            job.result()
+            if display and (done == len(paths) or done % 10 == 0):
+                show(94 + int(5 * done / len(paths)), f"公開ページのビルドID照合 {done}/{len(paths)}")
     return len(paths)
 
 
@@ -170,6 +222,7 @@ def verify_report(report, commit, config_hash, fresh, preflight):
             "Preflight report does not match this run.")
     require(preflight.digest_tree(DIST) == report["artifacts"] and sha(MANIFEST) == report["manifest_sha256"],
             "Verified build artifacts changed.")
+    require(read_stamp(DIST) == validate_stamp(report["build_info"]), "Verified build ID changed.")
 
 
 def save(path, state):
@@ -179,6 +232,7 @@ def save(path, state):
 
 
 def run(args):
+    show(0, "サイト更新開始")
     commit = source()
     setup = load("prepare-production-config")
     preflight = load("preflight-production")
@@ -188,13 +242,15 @@ def run(args):
     config_hash = sha(CONFIG)
     before = report_paths()
     fresh = not args.verify_existing
-    result = subprocess.run([sys.executable, "-B", "scripts/preflight-production.py", "--live",
+    result = subprocess.run([sys.executable, "-B", "scripts/preflight-production.py", "--live", "--update-progress",
                              *(["--fresh"] if fresh else [])], cwd=ROOT)
     require(result.returncode == 0, "Preflight failed; nothing published.")
     new = report_paths() - before
     require(len(new) == 1, "Cannot uniquely identify this preflight report.")
     report = json.loads(new.pop().read_text(encoding="utf-8"))
     verify_report(report, commit, config_hash, fresh, preflight)
+    build_info = report["build_info"]
+    show(77, "現在のCloudflare配信版・公開ページの確認")
     previous = current(config)
     count = smoke(config)
     state = {"source_commit": commit, "previous_version": previous, "preflight": report,
@@ -203,10 +259,13 @@ def run(args):
     save(journal, state)
     print("事前検証・現在の本番サイトの検査に合格:", count, "ページ", flush=True)
     print("更新前のバージョン:", previous, flush=True)
+    print("今回のビルド:", format_date(build_info), "/", build_info["build_id"], flush=True)
     if not args.publish:
+        show(100, "検証完了（公開なし）")
         print("検証のみ完了。アップロード・公開は行っていません。", flush=True)
         return
     require(fresh and sys.stdin.isatty(), "Publishing requires a fresh build and interactive terminal.")
+    show(80, "アップロードの確認待ち")
     if input("検証済みの版をアップロードしますか？（まだ公開しません） UPLOAD と入力: ").strip() != "UPLOAD":
         print("中止しました。アップロードしていません。")
         return
@@ -214,6 +273,7 @@ def run(args):
     require(current(config) == previous, "Production changed during review.")
     state["status"] = "upload_started"
     save(journal, state)
+    show(82, "Cloudflare へアップロード中（まだ非公開）")
     out = wrangler("versions", "upload", "--strict", "--tag", "site-" + uuid.uuid4().hex,
                    "--message", "Content update " + commit[:12])
     ids = re.findall(r"(?m)^\s*Worker Version ID:\s*([a-f0-9-]{36})\s*$", out)
@@ -226,6 +286,7 @@ def run(args):
     require(detail["id"] == uploaded, "Uploaded version response mismatch.")
     check_bindings(detail, config)
     require(current(config) == previous, "Production changed after upload.")
+    show(88, "アップロード完了・公開の確認待ち")
     if input("本番サイトを新しい版 " + uploaded + " に切り替えますか？ PUBLISH と入力: ").strip() != "PUBLISH":
         print("中止しました。新しい版は公開されていません。")
         return
@@ -233,24 +294,31 @@ def run(args):
     require(current(config) == previous, "Production changed during review.")
     state["status"] = "deployment_started"
     save(journal, state)
+    show(90, "本番配信の切り替え")
     wrangler("versions", "deploy", uploaded + "@100", "--yes", "--message", "Content update " + commit[:12])
     state["status"] = "deployed_pending_verification"
     save(journal, state)
     try:
+        show(94, "本番のバージョン・ビルドID確認")
         require(current(config) == uploaded, "Active production version differs.")
         expected = paths_from_xml((DIST / "sitemap-0.xml").read_bytes())
         # Allow a brief propagation delay, never retry a deployment automatically.
         for attempt in range(3):
             try:
-                state["public_pages_after"] = smoke(config, expected)
+                state["public_pages_after"] = smoke(config, expected, build_info, display=(attempt == 0))
                 break
             except (RuntimeError, requests.RequestException):
                 if attempt == 2:
                     raise
                 time.sleep(5)
+        require(current(config) == uploaded, "Production version changed during verification.")
         state["status"] = "verified_deployment"
+        state["verified_at"] = dt.datetime.now(dt.timezone.utc).isoformat()
         save(journal, state)
+        show(100, "公開完了・今回のビルドと本番が一致")
         print("公開・公開後検証完了:", state["public_pages_after"], "ページ")
+        print("公開バージョン:", uploaded, flush=True)
+        print("公開ビルド:", format_date(build_info), "/", build_info["build_id"], flush=True)
     except Exception:
         state["status"] = "deployment_needs_review"
         save(journal, state)
@@ -262,8 +330,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--publish", action="store_true", help="Interactive upload and deployment confirmations.")
     parser.add_argument("--verify-existing", action="store_true", help="Verify existing build only; never publish.")
+    parser.add_argument("--status", action="store_true", help="Compare local build identity with public site; no build or publish.")
     args = parser.parse_args()
     require(not (args.publish and args.verify_existing), "Existing artifacts cannot be published by this command.")
+    require(not (args.status and (args.publish or args.verify_existing)), "Status cannot be combined with build or publish.")
     require(not args.publish or sys.stdin.isatty(), "Publishing requires an interactive terminal.")
     OPS.mkdir(parents=True, exist_ok=True)
     lock = OPS / "site-update.lock"
@@ -273,7 +343,7 @@ def main():
     except FileExistsError:
         raise RuntimeError("Another update may be running. Review the private lock before retrying.") from None
     try:
-        run(args)
+        status() if args.status else run(args)
     finally:
         lock.unlink()
 
