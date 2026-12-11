@@ -136,8 +136,9 @@ def main():
         run(name,[*node,"npm","run","test:"+name])
     run("contact-ui",[*node,"node","scripts/test-contact-ui.mjs","--production"])
     run("monitor-runtime",[*node,"node","scripts/test-contact-monitor-runtime.mjs"])
+    run("retention-runtime",[*node,"node","scripts/test-contact-retention.mjs"])
     progress(66, "本番設定・公開安全対策の試験")
-    for name in ("production-config","prepare-production-config","contact-resolution","cms-preflight","update-site","build-stamp"):
+    for name in ("production-config","prepare-production-config","contact-resolution","cms-preflight","update-site","build-stamp","contact-completion"):
         run(name,[*py,"scripts/test-"+name+".py"])
     progress(70, "Cloudflare 公開模擬検査")
     run("live-production-dry-run" if args.live else "disabled-production-dry-run",[*py,"scripts/prepare-production-config.py","--dry-run",*(["--live"] if args.live else [])])
