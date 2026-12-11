@@ -5,6 +5,7 @@ import { INode } from "#/helper/INode";
 import scroller from "#/component/scroller";
 import mouse from "#/component/mouse";
 import loader from "#/component/loader";
+import { initAdsense } from "#/component/adsense";
 import menu from "#/component/menu";
 import { registScrollAnimations } from "#/component/scroll-animation";
 import { utils } from "#/helper/utils";
@@ -119,6 +120,7 @@ export async function init() {
 
   //ロード完了後のアクション
   mouse.makeVisible();
+  initAdsense();
 }
 
 function addGUI() {

@@ -55,6 +55,8 @@ def public_ids():
 def inspect(ids, dist=DIST, production=False, require_redirect=False):
     if not dist.is_dir():
         raise RuntimeError("dist missing")
+    if (dist/"ads.txt").read_bytes().strip() != b"google.com, pub-3842486595943279, DIRECT, f08c47fec0942fa0":
+        raise RuntimeError("Missing or incorrect ads.txt seller record")
     paths = set()
     for file in dist.glob("sitemap-*.xml"):
         for loc in ET.parse(file).findall(".//s:url/s:loc", NS):
@@ -116,12 +118,15 @@ def inspect(ids, dist=DIST, production=False, require_redirect=False):
                     raise RuntimeError("Legacy analytics in static HTML")
                 gtm = b"googletagmanager.com" in data
                 ads = b"pagead2.googlesyndication.com/pagead/js/adsbygoogle.js" in data
-                if not production and (gtm or ads):
+                ads_marker = b'name="uchiwa-adsense"' in data
+                if re.search(rb'<script\b[^>]*\bsrc=["\'][^"\']*pagead2\.googlesyndication\.com', data, re.I) or re.search(rb'adsbygoogle\s*\|\|\s*\[\]\s*\)\s*\.push', data):
+                    raise RuntimeError("AdSense must initialize after the site loader")
+                if not production and (gtm or ads or ads_marker):
                     raise RuntimeError("Tracking code in candidate HTML")
                 marker = b'name="uchiwa-environment" content="production"' if production else b'name="uchiwa-environment" content="candidate"'
                 if p.name == "index.html" and marker not in data:
                     raise RuntimeError("Missing target build marker")
-                if production and p.name == "index.html" and (not gtm or not ads or b"GTM-TXSC6XJ" not in data or b'name="uchiwa-environment" content="candidate"' in data):
+                if production and p.name == "index.html" and (not gtm or not ads or not ads_marker or b"GTM-TXSC6XJ" not in data or b'name="uchiwa-environment" content="candidate"' in data):
                     raise RuntimeError("Missing production tracking or mixed build")
     return {"published":counts,"sitemap_pages":len(paths),"html":html,("production_tracking_markup" if production else "candidate_tracking"):"PASS","private_files_and_configured_values":"PASS"}
 

@@ -58,12 +58,10 @@ const trackingEnabled = !localCms || production;
     </script>}
     <!-- End Google Tag Manager -->
 
-    <!-- Google Adsence -->
-    {trackingEnabled && <script
-      async
-      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3842486595943279"
-      crossorigin="anonymous"></script>}
-    <!-- End google Adsence -->
+    <!-- AdSense is loaded by bootstrap after the site loader completes. -->
+    {trackingEnabled && <meta
+      name="uchiwa-adsense"
+      content="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3842486595943279" />}
 
     {!localCms && <Analytics />}
   </head>
