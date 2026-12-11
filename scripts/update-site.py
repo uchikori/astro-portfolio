@@ -62,9 +62,23 @@ def version_id(value):
     return value
 
 
+def deployment_timestamp(value):
+    # Python 3.10 fromisoformat accepts only 3 or 6 fractional digits.
+    # Cloudflare can omit trailing zeroes (e.g. .49084Z).
+    require(isinstance(value, str), "Invalid deployment timestamp.")
+    normalized = re.sub(r"\.(\d{1,9})(?=Z$|[+-]\d{2}:\d{2}$)",
+                        lambda m: "." + m.group(1).ljust(6, "0")[:6], value)
+    try:
+        parsed = dt.datetime.fromisoformat(normalized.replace("Z", "+00:00"))
+    except ValueError:
+        raise RuntimeError("Invalid Cloudflare deployment timestamp.") from None
+    require(parsed.tzinfo is not None, "Deployment timestamp lacks a timezone.")
+    return parsed
+
+
 def active_version(deployments):
     require(isinstance(deployments, list) and deployments, "No production deployment found.")
-    latest = max(deployments, key=lambda d: dt.datetime.fromisoformat(d["created_on"].replace("Z", "+00:00")))
+    latest = max(deployments, key=lambda d: deployment_timestamp(d["created_on"]))
     versions = latest["versions"]
     require(len(versions) == 1 and versions[0]["percentage"] == 100, "Production uses split traffic; review manually.")
     return version_id(versions[0]["version_id"])

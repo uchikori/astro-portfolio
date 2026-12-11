@@ -39,6 +39,22 @@ class UpdateTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "split traffic"):
             update.active_version([deployment("2026-12-10T13:00:00Z", NEW, 50)])
 
+    def test_cloudflare_variable_fractional_seconds(self):
+        for fraction in ("4", "49", "490", "4908", "49084", "490840", "4908400"):
+            with self.subTest(fraction=fraction):
+                value = "2026-12-11T08:02:50." + fraction + "Z"
+                self.assertEqual(update.deployment_timestamp(value).microsecond,
+                                 int(fraction.ljust(6, "0")[:6]))
+        earlier = deployment("2026-12-11T08:02:50.490839Z", OLD)
+        later = deployment("2026-12-11T08:02:50.49084Z", NEW)
+        self.assertEqual(update.active_version([later, earlier]), NEW)
+
+    def test_invalid_deployment_timestamp(self):
+        with self.assertRaisesRegex(RuntimeError, "Invalid Cloudflare deployment timestamp"):
+            update.deployment_timestamp("invalid")
+        with self.assertRaisesRegex(RuntimeError, "timezone"):
+            update.deployment_timestamp("2026-12-11T08:02:50")
+
     def test_config_exact(self):
         config, version = fixture()
         update.check_bindings(version, config)
