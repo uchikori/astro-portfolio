@@ -43,3 +43,23 @@
 - unitygameのHTTPSルート200（Unity WebGL Player | RollBallUnityChan）、nakamura-devは403、旧CMS shin-pfは今回403（前日200）。403はデータ消失・利用終了の証明ではない。旧CMSはバックアップとロールバック依存を引き続き保護する。
 - apex移行案（未実行・個別承認待ち）：公式Cloudflare Single Redirectsのroot-to-www例に従い、完全一致条件 `http.host eq "uchiwa-design.net"`、転送先 `concat("https://www.uchiwa-design.net", http.request.uri.path)`、クエリ保持、最終301。旧apex A/TTL/proxyとルール順序、TLS、無料枠を確認・保存し、apexのみに適用する。公式仕様上、対象DNSのproxyが必要。既存apexのWeb以外への依存（メールのMX先・FTP等）を確認してから、テスト時302、HTTP/HTTPSと複数パス/クエリ確認後301にする。異常時は当該ルールのみ無効化し、旧apexのA/TTL/proxyを復元。www・MX/TXT・他サブドメインは変更しない。参考 https://developers.cloudflare.com/rules/url-forwarding/examples/redirect-root-to-www/ および https://developers.cloudflare.com/rules/url-forwarding/single-redirects/settings/ 。
 - 契約全量棚卸しを先行する。公式ユーザー専用ページ https://user.lolipop.jp/ を開いたがログイン画面のため管理画面未確認。ユーザー自身によるログインが必要。閲覧のみで契約の更新日・解約期限・ドメイン維持費への影響、独自ドメイン/サブドメイン/公開フォルダ、DB、FTP、メールボックス/転送/メーリングリスト/メールマガジン、Cronとバックアップを確認する。個別のパスワードや秘密値は取得・表示・記録しない。公式メニュー https://lolipop.jp/manual/user/menu/ 。
+
+## 2026-12-11 ログイン後の管理画面棚卸し
+
+ユーザーがログイン。公式管理画面とFTPの一覧を閲覧のみで確認した。契約、更新、DNS、ファイル、DB、メールの設定変更・削除は実行していない。
+
+| 項目 | 確認結果・保全要件 |
+|---|---|
+| 契約 | ライト、月額605円。2026-12-11〜2027-01-10分は入金確認済み。クレジットカード自動更新有効、次回決済2027-01-08、解除期限2027-01-07。自動更新解除・解約は未実施。独自ドメインのレジストラ契約・更新費への影響は別途確認。 |
+| 独自ドメイン | uchiwa-design.net 1件、公開フォルダ root。 |
+| サブドメイン | www、nakamura-dev、shin-pf、unitygame の4件。wwwの公開フォルダ欄は一覧上空欄、他3件は各同名。 |
+| FTP最上位 | nakamura-dev、root、shin-pf、unitygame の4フォルダと welcome.html。nakamura-devの一覧は空、rootには .htaccess 1ファイル（347 bytes）。空フォルダの用途/将来利用はユーザー確認。 |
+| MySQL | 8.4、DB 1件、166MB。WP移行バックアップは存在するが独立した全SQLエクスポート/復元検証と旧サーバー全ファイルの保全は未完。DB識別子は本書へ転載しない。 |
+| ディスク | ファイル・フォルダ22,507、Web 2746.664MB、Mail 52.348MB、DB 166MB、合計2965.012MB。バックアップ有料オプション未契約。 |
+| メール | info@uchiwa-design.net 1,579件/52.35MB。初期ドメインのinfoは受信無効、0件。過去メールのThunderbirdローカルフォルダまたは独立アーカイブとの完全照合・保全が必要。IMAPキャッシュのみをバックアップとみなさない。 |
+| ML/MM | メーリングリスト未作成、メールマガジン未作成。対応するDNSは旧設定残存と判断できるが、削除は別途承認。 |
+| Cron | 設定可能5件中残5件、旧サーバーCron登録0。WP内部Cronの不存在を意味しない。 |
+
+Unity公開ファイルはFTP一覧の既知19ファイル（index.html、default_page.png、Build 6、TemplateData 11）をHTTPSで取得、各FTP表示バイト数と19/19一致、総15,350,724 bytes、各SHA-256とContent-Type/Encodingを記録。private ops `unitygame-public-backup-20261211T010000Z/manifest.json` と `public/`。最大ファイル8,640,837 bytes。旧サーバーの .user.ini（3986 bytes）は公開取得対象外で、FTP経由の全ファイル保全・Unityゲーム実プレイ検証・代替ホスト公開は未実施。公開継続または廃止を確認し、必要なら別の静的配信環境へ移す。ソースプロジェクトの保全とは区別する。
+
+解約前優先順位: (1) 旧メール1,579件の独立アーカイブ照合・必要に応じてコピー、(2) 旧Webファイル/DBの完全保全と復元確認、(3) apex転送の独立化、Unity/nakamura-dev等の継続・廃止判断、(4) PC完全停止試験、メール/Thunderbird経路・ドメイン更新契約の最終確認、(5) 2027-01-07までに自動更新停止の明示承認を得る。解約はデータ消失や停止に関わるので別途明示承認を必要とする。期限までに安全条件を満たさない場合は契約維持を優先。
